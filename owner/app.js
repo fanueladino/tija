@@ -19,11 +19,11 @@
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
   const timer = { mode: 'pomodoro', phase: 'idle', endsAt: 0, startedAt: 0, total: 0, taskId: null, cycle: 0, int: null, sound: null };
   const MODES = {
-    sprint: { label: 'Sprint 15', work: 15, rest: 3, why: 'Low energy? Just start.' },
-    pomodoro: { label: 'Pomodoro', work: 25, rest: 5, long: 15, why: '25 on, 5 off. Long break every 4.' },
-    deep: { label: '52 / 17', work: 52, rest: 17, why: 'The rhythm high performers keep.' },
-    ultradian: { label: 'Deep 90', work: 90, rest: 20, why: 'One full ultradian cycle for big craft work.' },
-    flow: { label: 'Flowtime', work: 0, rest: 0, why: 'Count up. Rest a fifth of what you worked.' }
+    sprint: { label: 'Sprint 15', work: 15, rest: 3, why: 'Just start.' },
+    pomodoro: { label: 'Pomodoro', work: 25, rest: 5, long: 15, why: '25 on · 5 off' },
+    deep: { label: '52 / 17', work: 52, rest: 17, why: '52 on · 17 off' },
+    ultradian: { label: 'Deep 90', work: 90, rest: 20, why: 'One deep block' },
+    flow: { label: 'Flowtime', work: 0, rest: 0, why: 'Count up, rest a fifth' }
   };
 
   // ---------- boot ----------
@@ -186,7 +186,7 @@
       const fb = (k, l) => `<button data-filter="${k}" aria-pressed="${filter === k}">${l}</button>`;
       return `
         <div class="section-h" style="margin-top:0"><h2 style="font-size:2.5rem">Work</h2><span class="muted num">${list.length}</span></div>
-        <div class="filters" role="group" aria-label="Filter">${fb('all', 'Everything')}${fb('client', 'Clients')}${fb('work', 'YouVersion')}${fb('personal', 'Personal')}${fb('review', 'In review')}${fb('done', 'Done')}</div>
+        <div class="filters" role="group" aria-label="Filter">${fb('all', 'All')}${fb('client', 'Clients')}${fb('work', 'YouVersion')}${fb('done', 'Done')}</div>
         ${filter === 'done' ? `<section class="card list">${sorted.map(rowItem).join('') || empty('Nothing finished yet', 'Your stones will gather here.')}</section>` :
         groups.map(([g, fn]) => { const rows = sorted.filter(fn); return rows.length ? `<div class="section-h"><h2>${g}</h2><span class="muted num">${rows.length}</span></div><section class="card list">${rows.map(rowItem).join('')}</section>` : ''; }).join('') || `<section class="card">${empty('All clear', 'Nothing here. Tap + to add something.')}</section>`}`;
     },
@@ -197,7 +197,7 @@
       return `
       <div class="focus">
         <div class="modes" role="group" aria-label="Focus method">${Object.entries(MODES).map(([k, m]) => `<button data-mode="${k}" aria-pressed="${timer.mode === k}">${m.label}</button>`).join('')}</div>
-        <p class="muted" style="margin:-6px 0 0;font-size:0.875rem" id="modeWhy">${MODES[timer.mode].why}${energy && timer.phase === 'idle' ? ' · ' + tideAdvice(energy, true) : ''}</p>
+        <p class="muted" style="margin:-6px 0 0;font-size:0.875rem" id="modeWhy">${timer.phase === 'idle' ? MODES[timer.mode].why : ''}</p>
         <div class="ring" id="ring">
           <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="var(--line)" stroke-width="2"/><circle id="arc" cx="50" cy="50" r="46" fill="none" stroke="var(--sky)" stroke-width="3" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="0"/></svg>
           <div><div class="time num" id="clock" role="timer" aria-live="off">25:00</div><div class="lbl" id="phase">Ready</div></div>
@@ -205,14 +205,13 @@
         <div class="cycle-dots" aria-label="${timer.cycle % 4} of 4 sessions before a long break">${[0, 1, 2, 3].map(i => `<i class="${i < timer.cycle % 4 ? 'on' : ''}"></i>`).join('')}</div>
         <div class="focus-task">
           <label class="sr-only" for="ftask">What are you working on?</label>
-          <select id="ftask" class="input"><option value="">Choose what you’re working on…</option>${its.map(i => `<option value="${esc(i.id)}" ${timer.taskId === i.id ? 'selected' : ''}>${esc(i.title)} · ${C.fmtDue(i.due)}</option>`).join('')}</select>
+          <select id="ftask" class="input"><option value="">Working on…</option>${its.map(i => `<option value="${esc(i.id)}" ${timer.taskId === i.id ? 'selected' : ''}>${esc(i.title)} · ${C.fmtDue(i.due)}</option>`).join('')}</select>
         </div>
         <div class="actions" style="justify-content:center">
-          <button class="btn btn-primary" data-act="timer-toggle" id="tbtn">Begin with a breath</button>
-          <button class="btn" data-act="timer-stop">Stop</button>
+          <button class="btn btn-primary" data-act="timer-toggle" id="tbtn">Begin</button>
+          ${timer.phase !== 'idle' ? '<button class="btn" data-act="timer-stop">Stop</button>' : ''}
         </div>
-        <div class="sounds" role="group" aria-label="Ambient sound">${['off', 'brown', 'rain', 'hum'].map(s => `<button class="chip" data-sound="${s}" aria-pressed="${(timer.sound || 'off') === s}" style="min-height:36px;border:1px solid var(--line)">${{ off: 'Silence', brown: 'Brown noise', rain: 'Rain', hum: 'Warm hum' }[s]}</button>`).join('')}</div>
-        <p class="muted" style="font-size:0.8125rem;max-width:40ch">Today: <b class="num">${Math.round(C.focusMinutes(C.iso(new Date())))}</b> focused minutes. Your screen stays awake while the timer runs.</p>
+        <div class="sounds"><button class="chip" data-act="sound-next" style="min-height:40px;padding:0 16px;border:1px solid var(--line)">♪ ${{ off: 'Silence', brown: 'Brown noise', rain: 'Rain', hum: 'Warm hum' }[timer.sound || 'off']}</button><span class="chip num" style="min-height:40px;padding:0 16px">${Math.round(C.focusMinutes(C.iso(new Date())))} min today</span></div>
       </div>`;
     },
 
@@ -491,31 +490,28 @@
         <p class="muted" style="font-size:0.75rem;margin-top:10px">Updates the team calendar sheet (${esc(w.id)}).</p>`, id);
       return;
     }
-    const j = it.ref, b = j.brief;
+    const j = it.ref, b = j.brief, c = j.contact || {}, lim = j.revisionLimit || S().settings.revisionLimit, client = j.source !== 'personal';
+    const meta = [C.fmtDue(j.due), j.urgency && j.urgency !== 'standard' ? j.urgency : '', c.name].filter(Boolean).map(esc).join(' · ');
     openSheet(`
-      <p class="eyebrow">${esc(C.CAT_LABEL[j.category] || 'Job')} · ${esc(j.source === 'personal' ? 'Personal' : j.client || '')}</p>
+      <p class="eyebrow">${esc(C.CAT_LABEL[j.category] || 'Job')}${client && j.client ? ' · ' + esc(j.client) : ''}</p>
       <h2>${esc(j.title)}</h2>
-      <div class="stepper" role="group" aria-label="Status">${C.JOB_STATUS.filter(s => j.source !== 'personal' || ['new', 'in_progress', 'delivered'].includes(s)).map(s => `<button data-jstatus="${s}" data-id="${esc(id)}" aria-pressed="${j.status === s}">${C.JOB_LABEL[s]}</button>`).join('')}</div>
-      <dl class="kv">
-        <dt>Due</dt><dd>${C.parseDate(j.due)?.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) || '—'} <span class="muted">(${C.fmtDue(j.due)}${j.urgency && j.urgency !== 'standard' ? ' · ' + esc(j.urgency) : ''})</span></dd>
-        <dt>Priority</dt><dd>P${it.p} <span class="muted">· score ${it.score}</span></dd>
-        <dt>Effort</dt><dd><input class="input" type="number" min="0.5" step="0.5" style="width:90px;min-height:38px" data-effort="${esc(id)}" value="${it.effort}" aria-label="Effort hours"> hours</dd>
-        ${j.contact ? `<dt>Contact</dt><dd>${esc(j.contact.name || '')}${j.contact.role ? ', ' + esc(j.contact.role) : ''}<br>${j.contact.email ? `<a target="_blank" rel="noopener" href="${mailHref(j.contact.email, j.title, '')}">${esc(j.contact.email)}</a>${isWork(j.contact.email) ? ' <span class="chip">Outlook</span>' : ''}` : ''}${j.contact.whatsapp ? ` · <a href="https://wa.me/${esc(digits(j.contact.whatsapp))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</dd>` : ''}
-        ${j.source !== 'personal' ? `<dt>Revisions</dt><dd><span class="num">${j.revisions || 0}</span> of ${j.revisionLimit || S().settings.revisionLimit} included ${(j.revisions || 0) >= (j.revisionLimit || S().settings.revisionLimit) ? '<span class="st st-revisions">limit reached — further rounds are extra</span>' : ''}</dd>` : ''}
-        ${j.trackCode ? `<dt>Track code</dt><dd class="num">${esc(j.trackCode)}</dd>` : ''}
-        ${j.link ? `<dt>Delivered</dt><dd><a href="${esc(safeUrl(j.link))}" target="_blank" rel="noopener">${esc(j.link)}</a></dd>` : ''}
-      </dl>
-      ${b && b.summary ? `<p class="eyebrow">Brief · ${b.completeness || 0}% complete</p><div class="brief-md">${esc(b.summary)}</div>` : ''}
-      <div class="field"><label for="jnotes">Notes</label><textarea id="jnotes" class="input" data-notes="${esc(id)}" placeholder="Ideas, feedback, decisions…">${esc(j.notes || '')}</textarea></div>
-      ${j.status === 'new' && j.source === 'client' ? `<div class="actions" style="margin-top:0"><button class="btn btn-primary" data-act="accept" data-id="${esc(id)}">Accept & reply</button><button class="btn" data-act="decline" data-id="${esc(id)}">Decline kindly</button></div>` : ''}
-      <div class="actions">
-        <button class="btn btn-ember" data-act="deliver" data-id="${esc(id)}">${j.source === 'personal' ? 'Mark done' : 'Done → deliver'}</button>
-        <button class="btn" data-act="focus-on" data-id="${esc(id)}">Focus</button>
-        ${j.source !== 'personal' ? `<button class="btn" data-act="revision" data-id="${esc(id)}">+ Revision round</button>` : ''}
-        ${b && b.summary ? `<button class="btn" data-copy="${esc(b.summary)}">Copy brief</button>` : ''}
-        ${j.source !== 'personal' && j.category !== 'youversion' ? `<button class="btn" data-act="quote" data-id="${esc(id)}">Quote</button>` : ''}
-        <a class="btn" target="_blank" rel="noopener" href="https://www.pinterest.com/search/pins/?q=${encodeURIComponent(moodQuery(j))}">Moodboard</a>
-      </div>`, id);
+      <p class="muted" style="margin:2px 0 10px"><span class="due ${dueCls(it)}" style="text-align:left">${meta}</span></p>
+      <div class="stepper" role="group" aria-label="Status">${C.JOB_STATUS.filter(s => client || ['new', 'in_progress', 'delivered'].includes(s)).map(s => `<button data-jstatus="${s}" data-id="${esc(id)}" aria-pressed="${j.status === s}">${C.JOB_LABEL[s]}</button>`).join('')}</div>
+      ${j.status === 'new' && client
+        ? `<div class="actions"><button class="btn btn-ember" data-act="accept" data-id="${esc(id)}">Accept</button><button class="btn" data-act="decline" data-id="${esc(id)}">Decline</button></div>`
+        : `<div class="actions"><button class="btn btn-ember" data-act="deliver" data-id="${esc(id)}">${client ? 'Done & deliver' : 'Mark done'}</button><button class="btn" data-act="focus-on" data-id="${esc(id)}">Focus</button></div>`}
+      ${c.email || c.whatsapp ? `<div class="contact-row">${c.email ? `<a class="chip" target="_blank" rel="noopener" href="${mailHref(c.email, j.title, '')}">${isWork(c.email) ? 'Outlook' : 'Email'}</a>` : ''}${c.whatsapp ? `<a class="chip" href="sms:+${digits(c.whatsapp)}">SMS</a><a class="chip" target="_blank" rel="noopener" href="https://wa.me/${digits(c.whatsapp)}">WhatsApp</a>` : ''}</div>` : ''}
+      ${b && b.summary ? `<details class="disclose"><summary>Brief <span class="muted">${b.completeness || 0}%</span></summary><div class="brief-md">${esc(b.summary)}</div><button class="chip" data-copy="${esc(b.summary)}" style="margin-top:8px;border:1px solid var(--line)">Copy</button></details>` : ''}
+      <details class="disclose"><summary>Details</summary>
+        <dl class="kv">
+          <dt>Effort</dt><dd><input class="input" type="number" min="0.5" step="0.5" style="width:90px;min-height:38px" data-effort="${esc(id)}" value="${it.effort}" aria-label="Effort hours"> h</dd>
+          ${client ? `<dt>Revisions</dt><dd><span class="num">${j.revisions || 0}/${lim}</span> <button class="chip" data-act="revision" data-id="${esc(id)}" style="border:1px solid var(--line)">+1</button>${(j.revisions || 0) >= lim ? ' <span class="st st-revisions">extra now</span>' : ''}</dd>` : ''}
+          ${j.trackCode ? `<dt>Code</dt><dd class="num">${esc(j.trackCode)}</dd>` : ''}
+          ${j.link ? `<dt>Files</dt><dd><a href="${esc(safeUrl(j.link))}" target="_blank" rel="noopener">Open</a></dd>` : ''}
+        </dl>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">${client && j.category !== 'youversion' ? `<button class="chip" data-act="quote" data-id="${esc(id)}" style="border:1px solid var(--line)">Quote</button>` : ''}<a class="chip" target="_blank" rel="noopener" href="https://www.pinterest.com/search/pins/?q=${encodeURIComponent(moodQuery(j))}" style="border:1px solid var(--line)">Moodboard</a></div>
+      </details>
+      <div class="field"><label for="jnotes" class="sr-only">Notes</label><textarea id="jnotes" class="input" style="min-height:72px" data-notes="${esc(id)}" placeholder="Notes">${esc(j.notes || '')}</textarea></div>`, id);
   }
 
   function moodQuery(j) {
@@ -713,7 +709,7 @@
     arc.style.stroke = timer.phase === 'rest' ? 'var(--sage)' : timer.phase === 'breath' ? 'var(--gold)' : 'var(--sky)';
     phase.textContent = { idle: 'Ready', breath: 'Breathe · offer it', work: 'Focus', rest: 'Rest your eyes' }[timer.phase];
     ring.classList.toggle('breathing', timer.phase === 'breath'); ring.classList.toggle('working', timer.phase === 'work');
-    btn.textContent = timer.phase === 'idle' ? 'Begin with a breath' : timer.phase === 'rest' ? 'Skip break' : timer.mode === 'flow' ? 'Take a break' : 'Running…';
+    btn.textContent = timer.phase === 'idle' ? 'Begin' : timer.phase === 'rest' ? 'Skip break' : timer.mode === 'flow' ? 'Take a break' : 'Running…';
     document.title = timer.phase === 'idle' ? 'Selah' : `${clock.textContent} · ${phase.textContent}`;
   }
   function startPhase(p, mins) {
@@ -885,6 +881,7 @@
       case 'sync': sync(); break;
       case 'pray': closeSheet(); openPrayer(); break;
       case 'brief-audio': speakBriefing(); break;
+      case 'sound-next': { const order = ['off', 'brown', 'rain', 'hum']; setSound(order[(order.indexOf(timer.sound || 'off') + 1) % order.length]); render(); break; }
       case 'welcome-done': { const st = S().settings; st.name = $('#wname').value.trim(); st.restDay = +$('#wrest').value; st.focusHours = Math.min(12, Math.max(1, +$('#wfocus').value || 5)); st.onboarded = true; C.save(); closeSheet(); lastView = null; render(); break; }
       case 'install': installPrompt?.prompt(); installPrompt = null; break;
       case 'overwhelm': openOverwhelm(); break;
@@ -895,8 +892,8 @@
       case 'connect-save': API.setApiUrl($('#curl').value.trim()); API.setToken($('#ctok').value.trim()); closeSheet(); render(); sync(); break;
       case 'connect-clear': API.setApiUrl(''); API.setToken(''); closeSheet(); render(); break;
       case 'focus-on': timer.taskId = d.id; if (sheetOpen === 'overwhelm' && timer.phase === 'idle') timer.mode = 'sprint'; view = 'focus'; closeSheet(); render(); break;
-      case 'timer-toggle': toggleTimer(); break;
-      case 'timer-stop': stopTimer(); break;
+      case 'timer-toggle': await toggleTimer(); render(); break;
+      case 'timer-stop': stopTimer(); render(); break;
       case 'deliver': openDeliver(d.id); break;
       case 'deliver-go': doDeliver(d.id); break;
       case 'quote': openQuote(d.id); break;

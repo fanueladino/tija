@@ -312,3 +312,16 @@ mark.sweep { background: none; color: inherit; }
 .link-pill span { color: var(--ember-ink); }
 .link-pill:active { transform: scale(.96); }
 @media (hover: hover) { .link-pill:hover { background: color-mix(in srgb, var(--ember) 10%, var(--card-2)); } }
+
+/* job sheet: quiet disclosure + contact chips */
+.contact-row { display: flex; gap: 8px; margin: 12px 0 2px; flex-wrap: wrap; } .contact-row .chip { min-height: 36px; padding: 0 14px; text-decoration: none; }
+.disclose { border-top: 1px solid var(--line); padding: 12px 0 4px; margin-top: 12px; }
+.disclose summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; gap: 8px; align-items: center; min-height: 32px; }
+.disclose summary .muted { margin-left: auto; font-weight: 500; }
+.disclose summary::after { margin-left: auto; }
+.disclose summary:has(.muted)::after { margin-left: 0; }
+.disclose summary::-webkit-details-marker { display: none; }
+.disclose summary::after { content: "›"; font-size: 1.25rem; color: var(--muted); transition: transform .3s var(--spring); }
+.disclose[open] summary::after { transform: rotate(90deg); }
+.disclose[open] > *:not(summary) { animation: riseIn .4s var(--spring) both; }
+.chip { text-decoration: none; }
