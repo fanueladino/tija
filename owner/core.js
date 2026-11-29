@@ -126,7 +126,7 @@
   function workdaysBetween(a, b) { let n = 0; const t = today0(); for (let i = a; i <= b; i++) { const d = new Date(t.getTime() + i * DAY); if (!isRestDay(d)) n++; } return Math.max(n, 0); }
   function meetingHours(d) {
     const k = iso(d); let h = 0;
-    for (const e of state.events) { if (e.allDay || e.start.slice(0, 10) !== k || e.kind === 'rest' || e.kind === 'off') continue; h += Math.max(0, (new Date(e.end) - new Date(e.start)) / 36e5); }
+    for (const e of state.events) { if (e.allDay || iso(new Date(e.start)) !== k || e.kind === 'rest' || e.kind === 'off') continue; h += Math.max(0, (new Date(e.end) - new Date(e.start)) / 36e5); }
     return Math.min(h, 10);
   }
   // Spread each open item's effort across the workdays before its internal due date
@@ -209,7 +209,7 @@
     const take = re => { const m = s.match(re); if (m) s = s.replace(m[0], ' '); return m; };
     const t = today0(); const plus = n => iso(new Date(t.getTime() + n * DAY));
     let m;
-    if (take(/\b(rush|urgent|asap|!!)\b/i)) out.urgency = 'rush'; else if (take(/\b(soon|priority|!)\b/i)) out.urgency = 'soon'; else if (take(/\b(whenever|flexible|no rush)\b/i)) out.urgency = 'flexible';
+    if (take(/\b(whenever|flexible|no rush)\b/i)) out.urgency = 'flexible'; else if (take(/\b(rush|urgent|asap)\b|!!/i)) out.urgency = 'rush'; else if (take(/\b(soon|priority)\b|!/i)) out.urgency = 'soon';
     if ((m = take(/\b(\d+(?:\.\d+)?)\s?(h|hr|hrs|hours?)\b/i))) out.effortHrs = +m[1];
     else if ((m = take(/\b(\d+)\s?(m|min|mins)\b/i))) out.effortHrs = Math.round(+m[1] / 6) / 10;
     if (take(/\b(due\s+)?today\b/i)) out.due = plus(0);
@@ -217,7 +217,7 @@
     else if ((m = take(/\b(?:due\s+)?in\s+(\d+)\s+days?\b/i))) out.due = plus(+m[1]);
     else if (take(/\b(due\s+)?next week\b/i)) out.due = plus(7);
     else if ((m = take(/\b(?:due\s+)?(?:on\s+)?(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?\b/))) { const y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : t.getFullYear(); let d = new Date(y, +m[2] - 1, +m[1]); if (!m[3] && d < t) d.setFullYear(y + 1); out.due = iso(d); }
-    else if ((m = take(/\b(?:due\s+)?(?:on\s+|by\s+)?(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)[a-z]*\b/i))) { const target = DOW.indexOf(m[1].slice(0, 3).toLowerCase()); let n = (target - t.getDay() + 7) % 7; if (n === 0) n = 7; out.due = plus(n); }
+    else if ((m = take(/\b(?:due\s+)?(?:on\s+|by\s+)?(sun|mon|tues?|wed|thu|thurs?|fri|sat)(?:day|nesday|rsday|urday)?\b/i))) { const target = DOW.indexOf(m[1].slice(0, 3).toLowerCase()); let n = (target - t.getDay() + 7) % 7; if (n === 0) n = 7; out.due = plus(n); }
     const cats = [[/\b(logo|brand(ing)?|identity|wordmark)\b/i, 'logo'], [/\b(church|sermon|series|sunday|ministry)\b/i, 'church'], [/\b(yv|youversion|bible app|plan promo)\b/i, 'youversion'], [/\b(poster|flyer|banner|brochure|print|business card)\b/i, 'print'], [/\b(reel|video|motion|edit)\b/i, 'video'], [/\b(carousel|post|story|social|ig|instagram)\b/i, 'social'], [/\b(event|conference|concert|wedding)\b/i, 'event']];
     for (const [re, c] of cats) if (re.test(s)) { out.category = c; break; }
     if ((m = take(/\bfor\s+([A-Z][\w&'.-]*(?:\s+[A-Z][\w&'.-]*)*)/))) out.client = m[1];

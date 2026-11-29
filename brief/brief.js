@@ -26,7 +26,7 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
     del(k) { try { localStorage.removeItem(k); } catch {} }
   };
-  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  const EMAIL_RE = /^[^\s@<>()[\]"',;:\\]+@[^\s@<>()[\]"',;:\\]+\.[A-Za-z]{2,}$/;   // same rule as the backend
   const SWATCHES = [
     ['Ember', '#FF6B2C'], ['Gold', '#F5B83D'], ['Terracotta', '#C4623F'], ['Blush', '#F2B8A8'],
     ['Forest', '#2F5D46'], ['Sage', '#8DA88A'], ['Navy', '#1F2E55'], ['Sky', '#7FB2E5'],
@@ -97,7 +97,7 @@
   // ---------- completeness ----------
   function allLinks() {
     const out = [];
-    visibleQs().filter(q => q.type === 'links').forEach(q => (S.answers[q.key] || []).forEach(l => { l = normUrl(l); if (l && !out.includes(l)) out.push(l); }));
+    visibleQs().filter(q => q.type === 'links').forEach(q => (S.answers[q.key] || []).forEach(l => { l = normUrl(l); try { l = new URL(l).href; } catch { l = ""; } if (l && !out.includes(l)) out.push(l); }));
     return out.slice(0, 20);
   }
   function completeness() {

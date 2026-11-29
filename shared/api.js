@@ -96,7 +96,7 @@
       }
       return post('setWorkStatus', { token: Selah.token(), workId, status, link });
     },
-    icsUrl() { return Selah.isDemo() ? '' : apiUrl() + '?action=ics&token=' + encodeURIComponent(Selah.token()); },
+    icsUrl() { const t = localStorage.getItem('selah.icsToken'); return Selah.isDemo() || !t ? '' : apiUrl() + '?action=ics&token=' + encodeURIComponent(t); },
     _demo: demo
   };
   window.Selah = Selah;

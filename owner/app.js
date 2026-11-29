@@ -48,11 +48,13 @@
   async function sync(quiet) {
     syncState = 'busy'; paintSync();
     try {
+      if (!API.isDemo()) await flushDirty();
       const r = await API.sync();
       if (!r.demo) {
         const st = S();
         const newOnes = (r.jobs || []).filter(j => j.status === 'new' && !st.seenRequests.includes(j.id));
-        st.jobs = mergeJobs(st.jobs.filter(j => j.source === 'personal'), r.jobs || []);
+        st.jobs = mergeJobs(st.jobs, r.jobs || []);
+        if (r.icsToken) localStorage.setItem('selah.icsToken', r.icsToken);
         st.work = r.work || []; st.events = r.events || [];
         st.lastSync = r.serverTime;
         if (newOnes.length) { notify('New brief' + (newOnes.length > 1 ? 's' : ''), newOnes.map(j => j.title).join(', ')); st.seenRequests.push(...newOnes.map(j => j.id)); }
@@ -62,7 +64,20 @@
       render();
     } catch (e) { syncState = 'err'; paintSync(); if (!quiet) toast(e.message); }
   }
-  function mergeJobs(personal, server) { const ids = new Set(server.map(j => j.id)); return [...server, ...personal.filter(j => !ids.has(j.id))]; }
+  // Local edits that haven't reached the server are kept (dirty set) and retried before each sync.
+  function pushJob(j) {
+    const st = S(); j.updatedAt = new Date().toISOString(); (st.dirty ||= {})[j.id] = 1; C.save();
+    return API.upsertJob(j).then(r => { delete st.dirty[j.id]; if (r.job && !r.demo) Object.assign(j, r.job); C.save(); })
+      .catch(e => { if (!pushJob._warned) { pushJob._warned = 1; toast('Saved on this device; will sync when online.'); } });
+  }
+  async function flushDirty() {
+    const st = S(); for (const id of Object.keys(st.dirty || {})) { const j = st.jobs.find(x => x.id === id); if (!j) { delete st.dirty[id]; continue; } try { const r = await API.upsertJob(j); delete st.dirty[id]; if (r.job) Object.assign(j, r.job); } catch { break; } } C.save();
+  }
+  function mergeJobs(local, server) {
+    const dirty = S().dirty || {}, byId = new Map(local.map(j => [j.id, j])), ids = new Set(server.map(j => j.id));
+    const merged = server.map(j => dirty[j.id] && byId.has(j.id) ? byId.get(j.id) : j);
+    return [...merged, ...local.filter(j => !ids.has(j.id) && (j.source === 'personal' || dirty[j.id]))];
+  }
   function paintSync() { const d = $('.sync-dot'); if (d) d.className = 'sync-dot ' + ({ busy: 'busy', ok: 'ok', err: 'err' }[syncState] || ''); }
 
   // ---------- render ----------
@@ -207,7 +222,7 @@
           <div class="grid">
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Load vs capacity · 14 days</p><p class="muted" style="font-size:13px;margin:4px 0 0">Bars show planned hours against your focus hours. Striped days are rest.</p></div>
-              <div class="cap" role="img" aria-label="Fourteen day load chart">${cap.map((c, i) => `<div class="cap-col ${i === 0 ? 'today' : ''}" title="${c.date.toDateString()}: ${c.load.toFixed(1)}h of ${c.cap.toFixed(1)}h${c.rest ? ' · ' + c.rest : ''}"><div class="cap-bar ${c.rest ? 'rest' : c.ratio > 1 ? 'over' : c.ratio > .8 ? 'high' : ''}" style="height:${c.rest ? 100 : Math.max(6, Math.min(100, c.ratio / maxR * 100))}%">${c.rest ? '' : `<i style="height:100%"></i>`}</div><span>${'SMTWTFS'[c.date.getDay()]}</span><span>${c.date.getDate()}</span></div>`).join('')}</div>
+              <div class="cap" role="img" aria-label="Fourteen day load chart">${cap.map((c, i) => `<div class="cap-col ${i === 0 ? 'today' : ''}" title="${c.date.toDateString()}: ${c.load.toFixed(1)}h of ${c.cap.toFixed(1)}h${c.rest ? ' · ' + esc(c.rest) : ''}"><div class="cap-bar ${c.rest ? 'rest' : c.ratio > 1 ? 'over' : c.ratio > .8 ? 'high' : ''}" style="height:${c.rest ? 100 : Math.max(6, Math.min(100, c.ratio / maxR * 100))}%">${c.rest ? '' : `<i style="height:100%"></i>`}</div><span>${'SMTWTFS'[c.date.getDay()]}</span><span>${c.date.getDate()}</span></div>`).join('')}</div>
               <div class="pad">${capInsight(cap)}</div>
             </section>
             ${weekPlanCard()}
@@ -316,7 +331,7 @@
   }
   function todayTimeline() {
     const st = S(), now = new Date(), k = C.iso(now), list = [];
-    for (const e of st.events) if (!e.allDay && e.start.slice(0, 10) === k) list.push({ t: new Date(e.start), end: new Date(e.end), title: e.title, sub: e.calendar, kind: e.kind });
+    for (const e of st.events) if (!e.allDay && C.iso(new Date(e.start)) === k) list.push({ t: new Date(e.start), end: new Date(e.end), title: e.title, sub: e.calendar, kind: e.kind });
     if (st.settings.bellsOn) for (const b of C.BELLS) { const [h, m] = st.settings.bells[b.id].split(':'); const t = new Date(); t.setHours(+h, +m, 0, 0); list.push({ t, end: new Date(t.getTime() + 5 * 6e4), title: b.label, sub: b.prompt, kind: 'prayer' }); }
     for (const f of st.focusLog.filter(f => f.at.slice(0, 10) === k)) list.push({ t: new Date(new Date(f.at).getTime() - f.min * 6e4), end: new Date(f.at), title: `Focused ${f.min} min`, sub: f.title || '', kind: 'work' });
     list.sort((a, b) => a.t - b.t);
@@ -405,7 +420,7 @@
     if (!('speechSynthesis' in window)) { toast('Speech isn’t available here'); return; }
     if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
     const its = C.items().filter(i => !i.done).sort((a, b) => b.score - a.score), over = its.filter(i => C.daysUntil(i.due) < 0), today = its.filter(i => C.daysUntil(i.due) === 0);
-    const plan = C.plan(1).days[0], ev = S().events.filter(e => !e.allDay && e.start.slice(0, 10) === C.iso(new Date()) && new Date(e.start) > new Date());
+    const plan = C.plan(1).days[0], ev = S().events.filter(e => !e.allDay && C.iso(new Date(e.start)) === C.iso(new Date()) && new Date(e.start) > new Date());
     const [v, ref] = C.verseFor(C.iso(new Date()));
     const parts = [`${C.greeting()}${S().settings.name ? ', ' + S().settings.name : ''}.`, v + ' ' + ref.replace(':', ', verse ') + '.',
       C.isRestDay(C.today0()) ? 'Today is a rest day. Nothing on your list is more important than that.' : '',
@@ -499,7 +514,7 @@
       const total = Math.round(+$('#qbase').value * +$('#qmult').value / 100) * 100, rev = +$('#qrev').value, dep = Math.round(total * st.depositPct / 100);
       $('#qtotal').textContent = `${st.currency} ${total.toLocaleString()}`;
       $('#qmsg').value = `Hi ${first(j)}, thank you for the brief for ${j.title}.\n\nQuote: ${st.currency} ${total.toLocaleString()}\nIncludes: ${rev} revision round${rev === 1 ? '' : 's'} and final files.\nDelivery: ${C.parseDate(j.due)?.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) || 'as agreed'}${j.urgency === 'rush' ? ' (rush timeline)' : ''}.\n\nA ${st.depositPct}% deposit (${st.currency} ${dep.toLocaleString()}) confirms your slot. Shall I go ahead?`;
-      j.quote = total; j.revisionLimit = rev; C.save();
+      j.quote = total; j.revisionLimit = rev; C.save(); clearTimeout(openQuote._t); openQuote._t = setTimeout(() => pushJob(j), 800);
     };
     ['qbase', 'qmult', 'qrev'].forEach(x => $('#' + x).addEventListener('input', upd)); upd();
   }
@@ -548,7 +563,7 @@
   function setJobStatus(j, s) {
     if (j.status === s) return;
     const at = new Date().toISOString(); j.status = s; j.updatedAt = at; (j.history ||= []).push({ status: s, at });
-    C.save(); API.upsertJob(j).catch(e => toast('Saved here; sync failed: ' + e.message));
+    pushJob(j);
   }
 
   async function setWork(id, status, link) {
@@ -579,7 +594,7 @@
     const p = C.parseQuick(raw), src = $('#qsrc').value, now = new Date().toISOString();
     const job = { id: C.uid(src === 'personal' ? 'p' : 'j'), source: src, title: p.title || raw, client: p.client, category: p.category || (src === 'personal' ? 'personal' : 'other'), status: src === 'personal' ? 'new' : 'accepted', due: p.due || C.iso(new Date(Date.now() + 3 * C.DAY)), urgency: p.urgency, effortHrs: p.effortHrs || undefined, createdAt: now, updatedAt: now, history: [{ status: 'new', at: now }] };
     S().jobs.push(job); C.save(); closeSheet(); render(); toast('Added');
-    if (src === 'client') API.upsertJob(job).catch(() => {});
+    pushJob(job);
   }
 
   function openShutdown() {
@@ -669,7 +684,7 @@
     if (timer.mode === 'flow' && timer.phase === 'work') { const worked = (Date.now() - timer.startedAt) / 6e4; logFocus(Math.round(worked)); startPhase('rest', Math.max(2, Math.round(worked / 5))); }
   }
   function stopTimer(keepSound) {
-    if (timer.phase === 'work' && timer.mode !== 'flow') { const worked = Math.round((Date.now() - timer.startedAt) / 6e4); if (worked >= 5) logFocus(worked); }
+    if (timer.phase === 'work') { const worked = Math.round((Date.now() - timer.startedAt) / 6e4); if (worked >= 5) logFocus(worked); }
     clearInterval(timer.int); timer.phase = 'idle'; paintTimer(); document.title = 'Selah';
     try { wakeLock?.release(); } catch {} wakeLock = null;
     if (!keepSound) setSound('off');
@@ -712,7 +727,8 @@
     const st = S(), now = new Date(), k = C.iso(now), hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     if (st.settings.bellsOn) for (const b of C.BELLS) {
       const at = st.settings.bells[b.id], key = k + b.id;
-      if (!st.bellsDone[key] && hm >= at && hm < addMin(at, 20)) { st.bellsDone[key] = 1; C.save(); if (document.hidden) notify(b.label, b.prompt); else openPrayer(b); }
+      const mins = now.getHours() * 60 + now.getMinutes(), [bh, bm] = at.split(':').map(Number), diff = (mins - (bh * 60 + bm) + 1440) % 1440;
+      if (!st.bellsDone[key] && diff < 20) { st.bellsDone[key] = 1; C.save(); if (document.hidden) notify(b.label, b.prompt); else openPrayer(b); }
     }
     const nudgeKey = k + 'nudge';
     if (!st.bellsDone[nudgeKey] && now.getHours() >= 9) {
@@ -818,11 +834,11 @@
         if (d.how === 'copy') await navigator.clipboard.writeText(msg).catch(() => {});
         setJobStatus(j, d.ok === '1' ? 'accepted' : 'archived'); closeSheet(); render(); toast(d.ok === '1' ? 'Accepted and scheduled' : 'Declined with grace'); break;
       }
-      case 'quote-wa': { const j = findItem(d.id).ref; window.open(`https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent($('#qmsg').value)}`, '_blank', 'noopener'); API.upsertJob(j).catch(() => {}); break; }
+      case 'quote-wa': { const j = findItem(d.id).ref; window.open(`https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent($('#qmsg').value)}`, '_blank', 'noopener'); pushJob(j); break; }
       case 'send-email': doDeliver(d.id, 'email'); break;
       case 'send-wa': doDeliver(d.id, 'wa'); break;
       case 'send-copy': doDeliver(d.id, 'copy'); break;
-      case 'revision': { const j = findItem(d.id).ref; j.revisions = (j.revisions || 0) + 1; setJobStatus(j, 'revisions'); C.save(); API.upsertJob(j).catch(() => {}); openItem(d.id); render(); break; }
+      case 'revision': { const j = findItem(d.id).ref; j.revisions = (j.revisions || 0) + 1; setJobStatus(j, 'revisions'); pushJob(j); openItem(d.id); render(); break; }
       case 'work-done': { const link = $('#wlink').value.trim(); if (link && !/^https?:\/\//i.test(link)) { toast('That link should start with https://'); break; } await setWork(d.id, 'Ready for Review', link); closeSheet(); render(); break; }
       case 'shutdown': openShutdown(); break;
       case 'shutdown-save': { S().journal.push({ at: new Date().toISOString(), wins: [1, 2, 3].map(n => $('#w' + n).value.trim()), thanks: $('#thx').value.trim() }); C.save(); closeSheet(); render(); toast('Shutdown complete. Go be a person.'); break; }
@@ -832,7 +848,7 @@
       case 'ics': await navigator.clipboard.writeText(API.icsUrl()).catch(() => {}); toast('Feed URL copied. Add it in Calendar → Add subscription.'); break;
       case 'org-link': {
         const org = prompt('Client or organisation name'); if (!org) break; const type = prompt('Type (church, youversion, logo, business, event, social, print, video)', 'church') || '';
-        share(`${location.href.replace(/[^/]*$/, '')}brief.html?type=${encodeURIComponent(type.trim().toLowerCase())}&org=${encodeURIComponent(org.trim())}&c=${encodeURIComponent(org.trim().toLowerCase().replace(/\W+/g, '-'))}`, org); break;
+        share(`${location.href.replace(/[^/]*$/, '')}brief.html?type=${encodeURIComponent(type.trim().toLowerCase())}&org=${encodeURIComponent(org.trim())}&c=${encodeURIComponent(org.trim().toLowerCase().replace(/\W+/g, '-').slice(0, 64))}`, org); break;
       }
       case 'export': { const blob = new Blob([JSON.stringify(S(), null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `selah-export-${C.iso(new Date())}.json`; a.click(); break; }
       case 'wipe': if (confirm('Delete everything Selah stores on this device? This cannot be undone. Your Google sheets are not touched.')) { Object.keys(localStorage).filter(k => k.startsWith('selah')).forEach(k => localStorage.removeItem(k)); location.reload(); } break;
@@ -842,8 +858,8 @@
     const t = e.target, st = S();
     if (t.dataset.setting) { const k = t.dataset.setting; st.settings[k] = t.type === 'number' ? +t.value : t.value; C.save(); if (k === 'theme') applyTheme(); if (k === 'name') render(); }
     if (t.dataset.bell) { st.settings.bells[t.dataset.bell] = t.value; C.save(); }
-    if (t.dataset.effort) { const it = findItem(t.dataset.effort); if (it.kind === 'job') { it.ref.effortHrs = +t.value; C.save(); API.upsertJob(it.ref).catch(() => {}); } }
-    if (t.dataset.notes) { const it = findItem(t.dataset.notes); it.ref.notes = t.value; C.save(); if (it.kind === 'job') API.upsertJob(it.ref).catch(() => {}); }
+    if (t.dataset.effort) { const it = findItem(t.dataset.effort); if (it.kind === 'job') { it.ref.effortHrs = +t.value; pushJob(it.ref); } }
+    if (t.dataset.notes) { const it = findItem(t.dataset.notes); it.ref.notes = t.value; if (it.kind === 'job') pushJob(it.ref); else C.save(); }
     if (t.id === 'ftask') timer.taskId = t.value;
   });
 
