@@ -300,3 +300,8 @@ textarea.input { min-height: 110px; resize: vertical; }
 .vw { display: inline-block; animation: wordUp .8s var(--spring) both; animation-delay: calc(.4s + var(--k) * 110ms); }
 mark.sweep { background: none; color: inherit; }
 @media (prefers-reduced-motion: reduce) { .vw { animation: none; } }
+
+/* compact energy check-in inside the hero */
+.tide-mini { display: inline-flex; gap: 2px; margin-left: auto; }
+.tide-mini button { width: 36px; height: 36px; border: 0; background: none; font-size: 1.15rem; border-radius: 50%; }
+.tide-mini button:active { transform: scale(.9); }

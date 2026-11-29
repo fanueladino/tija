@@ -95,7 +95,7 @@
           <button class="icon-btn" data-act="sync" aria-label="Sync now">${I.sync}<span class="sync-dot" aria-hidden="true"></span></button>
         </div>
       </header>
-      ${API.isDemo() ? `<div class="demo-banner" role="note">Demo mode: everything stays on this device. <button data-act="connect">Connect your Google backend</button></div>` : ''}
+      ${API.isDemo() ? `<div class="demo-banner" role="note">Demo · on this device only <button data-act="connect">Connect</button></div>` : ''}
       <main id="main" class="view">${VIEWS[view]()}</main>
       <nav class="nav" aria-label="Sections">
         ${navBtn('today', 'Today')}${navBtn('work', 'Work')}${navBtn('focus', 'Focus')}${navBtn('rhythm', 'Rhythm')}${navBtn('more', 'Studio')}
@@ -137,64 +137,42 @@
       const st = S(), its = C.items(), open = its.filter(i => !i.done);
       const over = open.filter(i => C.daysUntil(i.due) < 0), dueToday = open.filter(i => C.daysUntil(i.due) === 0);
       const week = open.filter(i => { const d = C.daysUntil(i.due); return d >= 0 && d <= 7; });
-      const review = its.filter(i => i.status === 'review' || i.status === 'Ready for Review');
-      const top = [...open].sort((a, b) => b.score - a.score);
-      const one = top[0];
+      const top = [...open].sort((a, b) => b.score - a.score), one = top[0];
       const name = st.settings.name ? `, <em>${esc(st.settings.name)}</em>` : '';
-      const restLabel = C.isRestDay(C.today0());
-      const cap = C.capacity(7); const weekLoad = cap.reduce((a, c) => a + c.load, 0), weekCap = cap.reduce((a, c) => a + c.cap, 0);
-      const pct = weekCap ? Math.round(weekLoad / weekCap * 100) : 0;
-      const checkin = st.checkins[C.iso(new Date())] || {};
-      const newReqs = its.filter(i => i.status === 'new' && i.source === 'client');
+      const cap = C.capacity(7), pct = Math.round(cap.reduce((a, c) => a + c.load, 0) / Math.max(1, cap.reduce((a, c) => a + c.cap, 0)) * 100);
+      const checkin = st.checkins[C.iso(new Date())] || {}, late = new Date().getHours() >= 16;
+      const chip = (act, label) => `<button class="chip" data-act="${act}" style="min-height:36px;border:1px solid var(--line)">${label}</button>`;
       return `
       <div class="grid grid-2">
         <div class="grid">
           <section class="card hero">
             <p class="eyebrow">${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
             <h1>${C.greeting()}${name}.</h1>
-            <p class="sub">${restLabel ? `Today is <b>${esc(restLabel)}</b>. Nothing here is more urgent than rest.` : summaryLine(over, dueToday, pct)}</p>
-            <div class="row" style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="chip" data-act="brief-audio" style="min-height:36px;border:1px solid var(--line)">▶ Morning briefing</button><button class="chip" data-act="overwhelm" style="min-height:36px;border:1px solid var(--line)">I’m overwhelmed</button></div>
-            <div class="hero-stats">
-              <div class="stat ${over.length ? 'hot' : ''}"><b>${over.length}</b><span>OVERDUE</span></div>
+            <p class="sub">${summaryLine(over, dueToday, pct)}</p>
+            <div class="hero-stats" style="grid-template-columns:repeat(3,1fr)">
+              <div class="stat ${over.length ? 'hot' : ''}"><b>${over.length}</b><span>LATE</span></div>
               <div class="stat ${dueToday.length ? 'warm' : ''}"><b>${dueToday.length}</b><span>TODAY</span></div>
-              <div class="stat"><b>${week.length}</b><span>7 DAYS</span></div>
-              <div class="stat"><b>${review.length}</b><span>REVIEW</span></div>
+              <div class="stat"><b>${week.length}</b><span>THIS WEEK</span></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center">
+              ${chip('brief-audio', '▶ Briefing')}${chip('overwhelm', 'Breathe')}${late ? chip('shutdown', 'Close the day') : ''}
+              ${!checkin.energy && !late ? `<span class="tide-mini" role="group" aria-label="How is your energy?">${[1, 2, 3, 4, 5].map(n => `<button data-energy="${n}" aria-label="Energy ${n} of 5">${['🌑', '🌘', '🌗', '🌖', '🌕'][n - 1]}</button>`).join('')}</span>` : ''}
             </div>
           </section>
-          ${one && !restLabel ? `
+          ${one ? `
           <section class="card one" aria-label="Your one thing">
-            <p class="eyebrow">If you do one thing today</p>
+            <p class="eyebrow">One thing</p>
             <h3>${esc(one.title)}</h3>
-            <div class="row"><span class="src src-${one.source}"></span><span class="muted">${esc(one.who)}</span>${statusChip(one)}<span class="due ${dueCls(one)}">${C.fmtDue(one.due)}</span></div>
-            <p class="first-step">First step: ${esc(C.FIRST[one.cat] || C.FIRST.other)}</p>
-            <div class="row"><button class="btn btn-ember" data-act="focus-on" data-id="${esc(one.id)}">Start focus</button><button class="btn" data-open="${esc(one.id)}">Open</button></div>
+            <div class="row"><span class="src src-${one.source}"></span><span class="muted">${esc(one.who)}</span><span class="due ${dueCls(one)}">${C.fmtDue(one.due)}</span></div>
+            <div class="row"><button class="btn btn-ember" data-act="focus-on" data-id="${esc(one.id)}">Focus</button><button class="btn" data-open="${esc(one.id)}">Open</button></div>
           </section>` : ''}
-          ${newReqs.length ? `<section class="card"><div class="pad" style="padding-bottom:4px"><p class="eyebrow">New briefs waiting for a yes</p></div><div class="list">${newReqs.map(rowItem).join('')}</div></section>` : ''}
-          <div class="section-h"><h2>Next up</h2><button class="link" data-nav="work">All work →</button></div>
-          <section class="card list">${top.slice(0, 6).map(rowItem).join('') || empty('Clear horizon', 'Nothing due. Make something for joy, or rest.')}</section>
+          ${needsYouCard(its)}
+          <div class="section-h"><h2>Next</h2><button class="link" data-nav="work">All →</button></div>
+          <section class="card list">${top.slice(1, 5).map(rowItem).join('') || empty('All clear', 'Rest, or make something for joy.')}</section>
         </div>
         <div class="grid">
-          ${!checkin.energy ? `
-          <section class="card tide">
-            <p class="eyebrow">Morning tide</p>
-            <p style="margin:6px 0 0">How full is your tank right now?</p>
-            <div class="tide-scale" role="group" aria-label="Energy">${[1, 2, 3, 4, 5].map(n => `<button data-energy="${n}" aria-label="Energy ${n} of 5">${['🌑', '🌘', '🌗', '🌖', '🌕'][n - 1]}</button>`).join('')}</div>
-          </section>` : `<section class="card tide"><p class="eyebrow">Tide</p><p style="margin:6px 0 0">${tideAdvice(checkin.energy)}</p></section>`}
-          <section class="card">
-            <div class="pad" style="padding-bottom:0"><p class="eyebrow">Today’s shape</p></div>
-            <div class="timeline">${todayTimeline()}</div>
-          </section>
-          ${followUpCard()}
-          ${todayPlanCard()}
-          ${radarCard()}
-          <section class="card pad">
-            <p class="eyebrow">Next 7 days</p>
-            <p style="margin:6px 0 10px"><b class="num">${pct}%</b> <span class="muted">of your focus capacity is spoken for</span></p>
-            <div class="meter"><i style="width:${Math.min(pct, 100)}%"></i></div>
-            ${pct > 100 ? sayNoCard(top) : ''}
-          </section>
+          <section class="card"><div class="timeline">${todayTimeline()}</div></section>
           ${weeklyCard()}
-          ${new Date().getHours() >= 16 ? `<button class="card pad" data-act="shutdown" style="text-align:left;border:1px solid var(--line)"><p class="eyebrow">Close the day</p><p class="display" style="font-size:1.5rem;margin-top:6px">Shutdown ritual →</p><p class="muted" style="margin:4px 0 0;font-size:0.875rem">Three wins, one thank-you, tomorrow’s top three. Then stop.</p></button>` : ''}
         </div>
       </div>`;
     },
@@ -249,13 +227,14 @@
         <div class="grid grid-2">
           <div class="grid">
             <section class="card">
-              <div class="pad" style="padding-bottom:0"><p class="eyebrow">Load vs capacity · 14 days</p><p class="muted" style="font-size:0.8125rem;margin:4px 0 0">Bars show planned hours against your focus hours. Striped days are rest.</p></div>
+              <div class="pad" style="padding-bottom:0"><p class="eyebrow">Next 14 days</p></div>
               <div class="cap" role="img" aria-label="Fourteen day load chart">${cap.map((c, i) => `<div class="cap-col ${i === 0 ? 'today' : ''}" title="${c.date.toDateString()}: ${c.load.toFixed(1)}h of ${c.cap.toFixed(1)}h${c.rest ? ' · ' + esc(c.rest) : ''}"><div class="cap-bar ${c.rest ? 'rest' : c.ratio > 1 ? 'over' : c.ratio > .8 ? 'high' : ''}" style="height:${c.rest ? 100 : Math.max(6, Math.min(100, c.ratio / maxR * 100))}%">${c.rest ? '' : `<i style="height:100%"></i>`}</div><span>${'SMTWTFS'[c.date.getDay()]}</span><span>${c.date.getDate()}</span></div>`).join('')}</div>
               <div class="pad">${capInsight(cap)}</div>
             </section>
             ${weekPlanCard()}
+            ${radarCard()}
             <section class="card">
-              <div class="pad" style="padding-bottom:0"><p class="eyebrow">Ebenezer stones · ${new Date().getFullYear()}</p><p class="muted" style="font-size:0.8125rem;margin:4px 0 0">“Thus far the LORD has helped us.” — 1 Samuel 7:12. One stone for every finished piece.</p></div>
+              <div class="pad" style="padding-bottom:0"><p class="eyebrow">Ebenezer stones · ${new Date().getFullYear()}</p><p class="muted" style="font-size:0.8125rem;margin:4px 0 0">“Thus far the LORD has helped us.” 1 Samuel 7:12</p></div>
               <div class="stones" aria-label="${stones.length} finished pieces">${stones.map(s => `<span class="stone ${s.source === 'work' ? 'work' : ''}" title="${esc(s.title)}"></span>`).join('') || '<span class="muted" style="font-size:0.875rem">Your first stone is one delivery away.</span>'}</div>
             </section>
           </div>
@@ -270,11 +249,11 @@
             </section>
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Prayer bells</p></div>
-              <div class="set-group">${bells.map(b => `<div class="set-row"><div class="l"><b>${b.label}</b><small>${b.prompt}</small></div><input type="time" class="input" style="width:auto;min-height:40px" data-bell="${b.id}" value="${b.at}" aria-label="${b.label} time"></div>`).join('')}
-              <div class="set-row"><div class="l"><b>Bells on</b><small>A gentle pause screen at each time</small></div><button class="switch" role="switch" aria-checked="${st.settings.bellsOn}" data-toggle="bellsOn" aria-label="Prayer bells"></button></div></div>
+              <div class="set-group">${bells.map(b => `<div class="set-row"><div class="l"><b>${b.label}</b></div><input type="time" class="input" style="width:auto;min-height:40px" data-bell="${b.id}" value="${b.at}" aria-label="${b.label} time"></div>`).join('')}
+              <div class="set-row"><div class="l"><b>Bells on</b></div><button class="switch" role="switch" aria-checked="${st.settings.bellsOn}" data-toggle="bellsOn" aria-label="Prayer bells"></button></div></div>
             </section>
             <section class="card pad">
-              <p class="eyebrow">This week’s reflections</p>
+              <p class="eyebrow">Reflections</p>
               ${st.journal.slice(-3).reverse().map(j => `<p style="margin:10px 0 0;font-size:0.875rem"><b>${new Date(j.at).toLocaleDateString(undefined, { weekday: 'short' })}:</b> ${esc(j.wins.filter(Boolean).join(' · ') || '—')}${j.thanks ? ` <span class="muted">· grateful for ${esc(j.thanks)}</span>` : ''}</p>`).join('') || '<p class="muted" style="font-size:0.875rem;margin:8px 0 0">Your shutdown notes will appear here.</p>'}
               <button class="btn" style="margin-top:12px;width:100%" data-act="shutdown">Close the day</button>
             </section>
@@ -290,16 +269,16 @@
         <div class="grid grid-2">
           <div class="grid">
             <section class="card">
-              <div class="pad" style="padding-bottom:0"><p class="eyebrow">Brief links to send</p><p class="muted" style="font-size:0.8125rem;margin:4px 0 0">Each link asks only the questions that matter for that kind of job.</p></div>
+              <div class="pad" style="padding-bottom:0"><p class="eyebrow">Brief links</p></div>
               <div class="links-grid">${links.map(([k, l]) => `<button class="link-card" data-share="${base}brief.html${k ? '?type=' + k : ''}" data-label="${l}"><b>${l}</b><small>Copy or share</small></button>`).join('')}</div>
               <div class="pad" style="padding-top:0"><button class="btn" style="width:100%" data-act="org-link">Make a link for a specific client…</button></div>
             </section>
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Connections</p></div>
               <div class="set-group">
-                <div class="set-row"><div class="l"><b>Google backend</b><small>${API.isDemo() ? 'Not connected — demo mode' : 'Connected · last sync ' + (st.lastSync ? new Date(st.lastSync).toLocaleTimeString() : '—')}</small></div><button class="btn" data-act="connect">${API.isDemo() ? 'Connect' : 'Edit'}</button></div>
-                <div class="set-row"><div class="l"><b>Phone & Mac calendar</b><small>Subscribe once: deadlines with alarms appear in Calendar on every device</small></div><button class="btn" data-act="ics" ${API.isDemo() ? 'disabled' : ''}>Copy feed</button></div>
-                <div class="set-row"><div class="l"><b>Notifications</b><small>Prayer bells, deadline nudges, new briefs (phone + Mac)</small></div><button class="switch" role="switch" aria-checked="${st.settings.notify}" data-toggle="notify" aria-label="Notifications"></button></div>
+                <div class="set-row"><div class="l"><b>Google backend</b></div><button class="btn" data-act="connect">${API.isDemo() ? 'Connect' : 'Edit'}</button></div>
+                <div class="set-row"><div class="l"><b>Phone & Mac calendar</b></div><button class="btn" data-act="ics" ${API.isDemo() ? 'disabled' : ''}>Copy feed</button></div>
+                <div class="set-row"><div class="l"><b>Notifications</b></div><button class="switch" role="switch" aria-checked="${st.settings.notify}" data-toggle="notify" aria-label="Notifications"></button></div>
               </div>
             </section>
           </div>
@@ -307,11 +286,11 @@
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">You</p></div>
               <div class="set-group">
-                <div class="set-row"><div class="l"><b>Your first name</b><small>Used in greetings and delivery messages</small></div><input class="input" style="width:150px" data-setting="name" value="${esc(st.settings.name)}" aria-label="First name"></div>
-                <div class="set-row"><div class="l"><b>Focus hours a day</b><small>Real deep-work hours, not office hours</small></div><input class="input" type="number" min="1" max="12" style="width:84px" data-setting="focusHours" value="${st.settings.focusHours}" aria-label="Focus hours"></div>
-                <div class="set-row"><div class="l"><b>Sabbath / rest day</b><small>Never scheduled, always protected</small></div><select class="input" style="width:140px" data-setting="restDay" aria-label="Rest day">${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => `<option value="${i}" ${+st.settings.restDay === i ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
-                <div class="set-row"><div class="l"><b>Safety buffer</b><small>Days before a client deadline you aim to finish</small></div><input class="input" type="number" min="0" max="5" style="width:84px" data-setting="bufferDays" value="${st.settings.bufferDays}" aria-label="Buffer days"></div>
-                <div class="set-row"><div class="l"><b>App lock</b><small>${st.settings.pinHash ? 'PIN set' : 'Add a 4-digit PIN'}</small></div><button class="btn" data-act="pin">${st.settings.pinHash ? 'Change' : 'Set PIN'}</button></div>
+                <div class="set-row"><div class="l"><b>Your first name</b></div><input class="input" style="width:150px" data-setting="name" value="${esc(st.settings.name)}" aria-label="First name"></div>
+                <div class="set-row"><div class="l"><b>Focus hours a day</b></div><input class="input" type="number" min="1" max="12" style="width:84px" data-setting="focusHours" value="${st.settings.focusHours}" aria-label="Focus hours"></div>
+                <div class="set-row"><div class="l"><b>Sabbath / rest day</b></div><select class="input" style="width:140px" data-setting="restDay" aria-label="Rest day">${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => `<option value="${i}" ${+st.settings.restDay === i ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
+                <div class="set-row"><div class="l"><b>Safety buffer</b></div><input class="input" type="number" min="0" max="5" style="width:84px" data-setting="bufferDays" value="${st.settings.bufferDays}" aria-label="Buffer days"></div>
+                <div class="set-row"><div class="l"><b>App lock</b></div><button class="btn" data-act="pin">${st.settings.pinHash ? 'Change' : 'Set PIN'}</button></div>
               </div>
             </section>
             <section class="card pad">
@@ -326,9 +305,9 @@
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Your data</p></div>
               <div class="set-group">
-                <div class="set-row"><div class="l"><b>Export my data</b><small>A JSON file of everything on this device</small></div><button class="btn" data-act="export">Export</button></div>
-                <div class="set-row"><div class="l"><b>Delete all my data</b><small>Clears this device. Your Google sheets stay.</small></div><button class="btn" data-act="wipe" style="color:var(--rose-ink)">Delete</button></div>
-                <div class="set-row"><div class="l"><b>Privacy</b><small>What clients agree to when they send a brief</small></div><a class="btn" href="privacy.html">Read</a></div>
+                <div class="set-row"><div class="l"><b>Export my data</b></div><button class="btn" data-act="export">Export</button></div>
+                <div class="set-row"><div class="l"><b>Delete all my data</b></div><button class="btn" data-act="wipe" style="color:var(--rose-ink)">Delete</button></div>
+                <div class="set-row"><div class="l"><b>Privacy</b></div><a class="btn" href="privacy.html">Read</a></div>
               </div>
             </section>
           </div>
@@ -340,18 +319,20 @@
   const empty = (h, p) => `<div class="empty"><p class="display">${h}</p><p>${p}</p></div>`;
   const dueCls = i => { const d = C.daysUntil(i.due); return i.done ? '' : d < 0 ? 'over' : d <= 1 ? 'soon' : ''; };
   const statusChip = i => { const lbl = i.kind === 'job' ? C.JOB_LABEL[i.status] : i.status; return `<span class="st st-${esc(String(i.status).split(' ')[0])}">${esc(lbl)}</span>`; };
+  const LOUD = new Set(['new', 'review', 'revisions', 'Ready for Review']);
   function rowItem(i) {
     return `<button class="row-item" data-open="${esc(i.id)}">
       <span class="prio ${i.done ? '' : 'p' + i.p}" aria-label="${i.done ? 'Done' : 'Priority ' + i.p}">${i.done ? '✓' : 'P' + i.p}</span>
-      <span><span class="t">${esc(i.title)}</span><span class="m"><span class="src src-${i.source}" aria-hidden="true"></span>${esc(i.who)}${statusChip(i)}</span></span>
+      <span><span class="t">${esc(i.title)}</span><span class="m"><span class="src src-${i.source}" aria-hidden="true"></span>${esc(i.who)}${LOUD.has(i.status) ? statusChip(i) : ''}</span></span>
       <span class="due ${dueCls(i)}">${C.fmtDue(i.due)}</span></button>`;
   }
   function summaryLine(over, today, pct) {
-    if (over.length) return `${over.length} thing${over.length > 1 ? 's are' : ' is'} past due. Start with the oldest, then breathe.`;
-    if (today.length) return `${today.length} due today. You have room for it — one at a time.`;
-    if (pct > 100) return `The week is fuller than your capacity. Let’s decide what moves.`;
-    return pct > 70 ? 'A full but doable week. Guard your mornings.' : 'Spacious week. Do your best work slowly.';
+    if (over.length) return `${over.length} late. Start with the oldest.`;
+    if (today.length) return `${today.length} due today. One at a time.`;
+    if (pct > 100) return 'Week’s overfull. Move something.';
+    return pct > 70 ? 'Full week. Guard your mornings.' : 'Spacious week. Work slowly.';
   }
+
   function tideAdvice(e, short) {
     const t = { 1: ['Running on empty. Do one small thing, then rest without guilt.', 'try Sprint 15'], 2: ['Low tide. Admin and easy wins first; save craft for tomorrow morning.', 'try Sprint 15'], 3: ['Steady. Pomodoros will carry you.', 'Pomodoro fits'], 4: ['Good energy. Put your hardest design first.', '52/17 fits'], 5: ['High tide. Protect a 90-minute deep block for the hardest piece.', 'Deep 90 fits'] }[e];
     return short ? t[1] : t[0];
@@ -359,7 +340,7 @@
   function todayTimeline() {
     const st = S(), now = new Date(), k = C.iso(now), list = [];
     for (const e of st.events) if (!e.allDay && C.iso(new Date(e.start)) === k) list.push({ t: new Date(e.start), end: new Date(e.end), title: e.title, sub: e.calendar, kind: e.kind });
-    if (st.settings.bellsOn) for (const b of C.BELLS) { const [h, m] = st.settings.bells[b.id].split(':'); const t = new Date(); t.setHours(+h, +m, 0, 0); list.push({ t, end: new Date(t.getTime() + 5 * 6e4), title: b.label, sub: b.prompt, kind: 'prayer' }); }
+    if (st.settings.bellsOn) for (const b of C.BELLS) { const [h, m] = st.settings.bells[b.id].split(':'); const t = new Date(); t.setHours(+h, +m, 0, 0); list.push({ t, end: new Date(t.getTime() + 5 * 6e4), title: b.label, sub: '', kind: 'prayer' }); }
     for (const f of st.focusLog.filter(f => f.at.slice(0, 10) === k)) list.push({ t: new Date(new Date(f.at).getTime() - f.min * 6e4), end: new Date(f.at), title: `Focused ${f.min} min`, sub: f.title || '', kind: 'work' });
     list.sort((a, b) => a.t - b.t);
     let nowPlaced = false; const out = [];
@@ -367,7 +348,7 @@
       if (!nowPlaced && x.t > now) { out.push(`<div class="tl-item now" data-time="${C.fmtTime(now)}"><b>Now</b></div>`); nowPlaced = true; }
       out.push(`<div class="tl-item k-${x.kind} ${x.end < now ? 'past' : ''}" data-time="${C.fmtTime(x.t)}"><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</div>`);
     }
-    if (!nowPlaced) out.push(`<div class="tl-item now" data-time="${C.fmtTime(now)}"><b>Now</b><small>Nothing else scheduled today.</small></div>`);
+    if (!nowPlaced) out.push(`<div class="tl-item now" data-time="${C.fmtTime(now)}"><b>Now</b></div>`);
     return out.join('');
   }
   function capInsight(cap) {
@@ -391,8 +372,8 @@
     return `<section class="card hero" style="min-height:60dvh;display:grid;place-items:center;text-align:center">
       <div><p class="eyebrow">${night ? 'Night' : esc(rest)}</p><h1 style="margin:10px 0">${night ? 'Rest <em>well</em>.' : 'A day to <em>rest</em>.'}</h1>
       <p class="verse display" style="font-style:italic;font-size:1.625rem;max-width:24ch;margin:18px auto 6px">“${esc(v)}”</p><p class="muted" style="letter-spacing:.1em;font-size:0.75rem;text-transform:uppercase">${ref} · NIV</p><a class="btn btn-ghost" style="margin-top:6px" href="${C.bibleUrl(ref)}" target="_blank" rel="noopener">Open in Bible App</a>
-      <p class="muted" style="max-width:36ch;margin:18px auto">${night ? 'Your list will still be here in the morning. Tomorrow-you will do better work rested.' : 'Your work is safely written down. Today it does not need you.'}</p>
-      <button class="btn btn-ghost" data-act="peek">I really need to look</button></div></section>`;
+      <p class="muted" style="max-width:36ch;margin:18px auto">${night ? 'It’ll keep till morning.' : 'Your work can wait today.'}</p>
+      <button class="btn btn-ghost" data-act="peek">Peek anyway</button></div></section>`;
   }
   // Loops to close: reviews waiting too long, delivered work to follow up (feedback + testimonial)
   function followUps() {
@@ -408,10 +389,13 @@
     return out;
   }
   const first = j => (j.contact?.name || '').split(' ')[0] || 'there';
-  function followUpCard() {
-    const f = followUps(); if (!f.length) return '';
-    return `<section class="card"><div class="pad" style="padding-bottom:4px"><p class="eyebrow">Loops to close</p></div><div class="list">${f.slice(0, 4).map(x => `<div class="row-item" style="cursor:default"><span class="prio">${x.kind === 'nudge' ? '⏳' : '💌'}</span><span><span class="t">${esc(x.j.title)}</span><span class="m">${esc(x.label)} · ${esc(first(x.j))}</span></span><span style="display:flex;gap:6px">${x.j.contact.whatsapp ? `<a class="chip" data-followed="${esc(x.key)}" href="${smsHref(x.j.contact.whatsapp, x.msg)}">SMS</a>` : ''}${x.j.contact.whatsapp ? `<a class="chip" target="_blank" rel="noopener" data-followed="${esc(x.key)}" href="https://wa.me/${digits(x.j.contact.whatsapp)}?text=${encodeURIComponent(x.msg)}">WhatsApp</a>` : ''}${x.j.contact.email ? `<a class="chip" data-followed="${esc(x.key)}" href="mailto:${esc(x.j.contact.email)}?subject=${encodeURIComponent(x.j.title)}&body=${encodeURIComponent(x.msg)}">Email</a>` : ''}<button class="chip" style="border:0" data-followed="${esc(x.key)}" aria-label="Dismiss">✕</button></span></div>`).join('')}</div></section>`;
+  function needsYouCard(its) {
+    const briefs = its.filter(i => i.status === 'new' && i.source === 'client').map(rowItem);
+    const loops = followUps().map(x => `<div class="row-item" style="cursor:default"><span class="prio">${x.kind === 'nudge' ? '⏳' : '💌'}</span><span><span class="t">${esc(x.j.title)}</span><span class="m">${x.kind === 'nudge' ? 'Check in' : 'Say thanks'}</span></span><span style="display:flex;gap:6px">${x.j.contact.whatsapp ? `<a class="chip" data-followed="${esc(x.key)}" href="${smsHref(x.j.contact.whatsapp, x.msg)}">SMS</a><a class="chip" target="_blank" rel="noopener" data-followed="${esc(x.key)}" href="https://wa.me/${digits(x.j.contact.whatsapp)}?text=${encodeURIComponent(x.msg)}">WA</a>` : ''}<button class="chip" style="border:0" data-followed="${esc(x.key)}" aria-label="Dismiss">✕</button></span></div>`);
+    const rows = [...briefs, ...loops].slice(0, 3); if (!rows.length) return '';
+    return `<section class="card"><div class="pad" style="padding-bottom:4px"><p class="eyebrow">Needs you</p></div><div class="list">${rows.join('')}</div></section>`;
   }
+
   function weeklyCard() {
     const tmr = new Date(C.today0().getTime() + C.DAY);
     if (!C.isRestDay(tmr) || new Date().getHours() < 12) return '';
@@ -434,7 +418,7 @@
   }
   function weekPlanCard() {
     const { days, atRisk } = C.plan(7), pat = C.patterns();
-    return `<section class="card"><div class="pad" style="padding-bottom:0"><p class="eyebrow">This week, laid out</p><p class="muted" style="font-size:0.8125rem;margin:4px 0 0">Highest priority first, finished before each deadline’s buffer.</p></div>
+    return `<section class="card"><div class="pad" style="padding-bottom:0"><p class="eyebrow">Your week</p></div>
       ${atRisk.length ? `<div class="pad" style="padding-bottom:0"><p style="margin:0;font-size:0.875rem;color:var(--rose-ink)"><b>At risk:</b> ${atRisk.map(a => `${esc(a.title)} (${a.short}h short)`).join(', ')}. Move a date, cut scope, or ask for help.</p></div>` : ''}
       <div class="pad" style="display:grid;gap:12px">${days.map((d, i) => `<div><p style="margin:0 0 4px;font-weight:600;font-size:0.875rem">${i === 0 ? 'Today' : d.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric' })} ${d.rest ? `<span class="chip" style="background:color-mix(in srgb,var(--sage) 22%,transparent);color:var(--sage-ink)">${esc(d.rest)}</span>` : `<span class="muted num" style="font-weight:400;font-size:0.75rem">${(d.cap - d.free).toFixed(1)}/${d.cap.toFixed(1)}h</span>`}</p>${d.blocks.map(b => `<button class="chip" data-open="${esc(b.id)}" style="margin:2px 4px 2px 0;border:0;min-height:30px"><span class="src src-${b.source}"></span>${esc(b.title.length > 34 ? b.title.slice(0, 32) + '…' : b.title)} · ${b.hrs}h</button>`).join('') || (d.rest ? '' : '<span class="muted" style="font-size:0.8125rem">Open space</span>')}</div>`).join('')}</div>
       ${pat ? `<div class="pad" style="padding-top:0"><p style="margin:0;font-size:0.875rem">You focus best around <b>${pat.bestStart}:00–${pat.bestEnd}:00</b> (${pat.share}% of deep work). Guard that window.</p></div>` : ''}</section>`;
@@ -516,7 +500,7 @@
         <dt>Due</dt><dd>${C.parseDate(j.due)?.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) || '—'} <span class="muted">(${C.fmtDue(j.due)}${j.urgency && j.urgency !== 'standard' ? ' · ' + esc(j.urgency) : ''})</span></dd>
         <dt>Priority</dt><dd>P${it.p} <span class="muted">· score ${it.score}</span></dd>
         <dt>Effort</dt><dd><input class="input" type="number" min="0.5" step="0.5" style="width:90px;min-height:38px" data-effort="${esc(id)}" value="${it.effort}" aria-label="Effort hours"> hours</dd>
-        ${j.contact ? `<dt>Contact</dt><dd>${esc(j.contact.name || '')}${j.contact.role ? ', ' + esc(j.contact.role) : ''}<br>${j.contact.email ? `<a href="mailto:${esc(j.contact.email)}">${esc(j.contact.email)}</a>` : ''}${j.contact.whatsapp ? ` · <a href="https://wa.me/${esc(digits(j.contact.whatsapp))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</dd>` : ''}
+        ${j.contact ? `<dt>Contact</dt><dd>${esc(j.contact.name || '')}${j.contact.role ? ', ' + esc(j.contact.role) : ''}<br>${j.contact.email ? `<a target="_blank" rel="noopener" href="${mailHref(j.contact.email, j.title, '')}">${esc(j.contact.email)}</a>${isWork(j.contact.email) ? ' <span class="chip">Outlook</span>' : ''}` : ''}${j.contact.whatsapp ? ` · <a href="https://wa.me/${esc(digits(j.contact.whatsapp))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</dd>` : ''}
         ${j.source !== 'personal' ? `<dt>Revisions</dt><dd><span class="num">${j.revisions || 0}</span> of ${j.revisionLimit || S().settings.revisionLimit} included ${(j.revisions || 0) >= (j.revisionLimit || S().settings.revisionLimit) ? '<span class="st st-revisions">limit reached — further rounds are extra</span>' : ''}</dd>` : ''}
         ${j.trackCode ? `<dt>Track code</dt><dd class="num">${esc(j.trackCode)}</dd>` : ''}
         ${j.link ? `<dt>Delivered</dt><dd><a href="${esc(safeUrl(j.link))}" target="_blank" rel="noopener">${esc(j.link)}</a></dd>` : ''}
@@ -575,7 +559,7 @@
       <div class="field"><label for="dlink">Dropbox / Drive link</label><input id="dlink" class="input" type="url" inputmode="url" placeholder="https://www.dropbox.com/…" value="${esc(j.link || '')}" autofocus></div>
       <div class="field"><label for="dmsg">Message</label><textarea id="dmsg" class="input" style="min-height:170px">${esc(C.message('deliver', j))}</textarea></div>
       <div class="actions"><button class="btn btn-ember" data-act="deliver-go" data-id="${esc(id)}">Mark done & send</button></div>
-      <p class="muted" style="font-size:0.8125rem;margin-top:10px">${j.contact?.email && !API.isDemo() ? `Emails ${esc(first)} automatically, then` : 'Then'} gives you one tap for SMS and WhatsApp from your phone. Their tracker shows “Delivered” with your link.</p>`, 'deliver');
+      <p class="muted" style="font-size:0.8125rem;margin-top:10px">${j.contact?.email && isWork(j.contact.email) ? 'Opens your work Outlook, then SMS/WhatsApp.' : j.contact?.email && !API.isDemo() ? 'Emails from Gmail, then SMS/WhatsApp.' : 'Then SMS/WhatsApp.'}</p>`, 'deliver');
     const l = $('#dlink'), m = $('#dmsg');
     l.addEventListener('input', () => { m.value = m.value.replace(/\{link\}|https?:\/\/\S+/, l.value || '{link}'); });
   }
@@ -586,22 +570,30 @@
     if (!link) { toast('Paste the link first'); $('#dlink').focus(); return; }
     if (!/^https?:\/\//i.test(link)) { toast('That link should start with https://'); return; }
     try {
-      const wantEmail = !!j.contact?.email && !API.isDemo();
+      const wantEmail = !!j.contact?.email && !API.isDemo() && !isWork(j.contact.email);
       const r = await API.deliver(j.id, link, msg, wantEmail ? ['email'] : []);
       Object.assign(j, r.job || { status: 'delivered', link }); C.save();
       const first = (j.contact?.name || '').split(' ')[0] || 'them', phone = j.contact?.whatsapp;
-      if (!phone) { closeSheet(); celebrate(j.title, r.emailed ? 'Email sent.' : ''); return; }
+      const outlook = j.contact?.email && isWork(j.contact.email);
+      if (!phone && !outlook) { closeSheet(); celebrate(j.title, r.emailed ? 'Email sent.' : ''); return; }
       openSheet(`<p class="eyebrow">Delivered</p><h2>${r.emailed ? 'Email sent. ' : ''}Now tell ${esc(first)}.</h2>
-        <p class="muted" style="margin-top:6px">Each opens your phone with the message ready; just press send.</p>
+        <p class="muted" style="margin-top:6px">Message ready. Just press send.</p>
         <div class="actions" style="flex-direction:column">
-          <a class="btn btn-ember" href="${smsHref(phone, msg)}" data-sent="sms">SMS ${esc(prettyPhone(phone))}</a>
-          <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${digits(phone)}?text=${encodeURIComponent(msg)}" data-sent="wa">WhatsApp</a>
+          ${outlook ? `<a class="btn btn-ember" target="_blank" rel="noopener" href="${mailHref(j.contact.email, 'Your ' + j.title + ' is ready', msg)}">Email from Outlook</a>` : ''}
+          ${phone ? `<a class="btn ${outlook ? '' : 'btn-ember'}" href="${smsHref(phone, msg)}">SMS ${esc(prettyPhone(phone))}</a>
+          <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${digits(phone)}?text=${encodeURIComponent(msg)}">WhatsApp</a>` : ''}
           <button class="btn btn-ghost" data-act="close">Finish</button>
         </div>`, 'sent');
       celebrate(j.title, r.emailed ? 'Email sent.' : '');
     } catch (e) { toast(e.message); }
   }
   // sms: with ?&body= works on both iOS and Android; on a Mac it opens Messages (sent through the iPhone)
+  // Email route: YouVersion / Come and See people get your work Outlook; everyone else your personal Gmail
+  const WORK_DOMAINS = /@([\w-]+\.)*(youversion\.com|comeandsee\.com)$/i;
+  const isWork = email => WORK_DOMAINS.test(String(email || '').trim());
+  const mailHref = (email, subject, body) => isWork(email)
+    ? `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(email)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+    : `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   const smsHref = (phone, msg) => `sms:+${digits(phone)}?&body=${encodeURIComponent(msg)}`;
   const prettyPhone = p => { const d = digits(p); return /^254\d{9}$/.test(d) ? `+254 ${d.slice(3, 6)} ${d.slice(6, 9)} ${d.slice(9)}` : '+' + d; };
 
@@ -668,7 +660,7 @@
     const newDate = new Date(C.parseDate(j.due).getTime() + 3 * C.DAY);
     const msg = C.message('reschedule', j, { newdate: C.iso(newDate) });
     openSheet(`<p class="eyebrow">Protect your capacity</p><h2>A kind reschedule</h2><div class="field"><label for="rmsg">Message</label><textarea id="rmsg" class="input" style="min-height:160px">${esc(msg)}</textarea></div>
-      <div class="actions">${j.contact?.whatsapp ? `<a class="btn btn-ember" href="${smsHref(j.contact.whatsapp, msg)}">SMS</a><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent(msg)}">WhatsApp</a>` : ''}${j.contact?.email ? `<a class="btn" href="mailto:${esc(j.contact.email)}?subject=${encodeURIComponent(j.title)}&body=${encodeURIComponent(msg)}">Email</a>` : ''}<button class="btn" data-copy-from="rmsg">Copy</button></div>`, 'resched');
+      <div class="actions">${j.contact?.whatsapp ? `<a class="btn btn-ember" href="${smsHref(j.contact.whatsapp, msg)}">SMS</a><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent(msg)}">WhatsApp</a>` : ''}${j.contact?.email ? `<a class="btn" target="_blank" rel="noopener" href="${mailHref(j.contact.email, j.title, msg)}">${isWork(j.contact.email) ? 'Outlook' : 'Email'}</a>` : ''}<button class="btn" data-copy-from="rmsg">Copy</button></div>`, 'resched');
   }
 
   // ---------- prayer ----------
@@ -914,7 +906,7 @@
         const j = findItem(d.id).ref, msg = $('#rmsg').value;
         if (d.how === 'sms') location.href = smsHref(j.contact.whatsapp, msg);
         if (d.how === 'wa') window.open(`https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
-        if (d.how === 'mail') location.href = `mailto:${j.contact.email}?subject=${encodeURIComponent(j.title)}&body=${encodeURIComponent(msg)}`;
+        if (d.how === 'mail') window.open(mailHref(j.contact.email, j.title, msg), '_blank', 'noopener');
         if (d.how === 'copy') await navigator.clipboard.writeText(msg).catch(() => {});
         setJobStatus(j, d.ok === '1' ? 'accepted' : 'archived'); closeSheet(); render(); toast(d.ok === '1' ? 'Accepted and scheduled' : 'Declined with grace'); break;
       }
