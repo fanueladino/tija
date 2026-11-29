@@ -320,6 +320,24 @@
 
   function greeting() { const h = new Date().getHours(); return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : h < 21 ? 'Good evening' : 'Rest well'; }
 
+  // ---------- where did this come from? ----------
+  // Plain words from what Tija recorded when the item arrived. Never a guess.
+  function origin(it) {
+    const r = it.ref || it, when = r.createdAt ? ', ' + new Date(r.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
+    if (r.sample) return 'Sample data from demo mode. Not a real job.';
+    if (it.kind === 'work' || r.contentType !== undefined && r.topic !== undefined) return 'From the YouVersion content calendar sheet.';
+    const [app, thread] = String(r.thread || '').split('|'), quote = (String(r.notes || '').match(/“([^”]+)”/) || [])[1];
+    const said = quote ? ` They wrote: “${quote}”` : '';
+    if (r.origin === 'chat') return `${r.heard === 'group' ? 'You were mentioned in' : 'Asked you directly in'} ${app || 'a chat'}${thread ? ' · ' + thread : ''}${when}.${said}`;
+    if (r.origin === 'email') return `Asked you by email${thread ? ' · ' + thread : ''}${when}.${said}`;
+    if (r.origin === 'brief' || r.trackCode) return `Brief sent through your link by ${(r.contact && r.contact.name) || r.client || 'a client'}${when}${r.trackCode ? ' · tracking ' + r.trackCode : ''}.`;
+    return `Added by you${when}.`;
+  }
+  function clearSamples() {
+    const keep = x => !x.sample;
+    state.jobs = state.jobs.filter(keep); state.work = state.work.filter(keep); state.events = state.events.filter(keep); save();
+  }
+
   // ---------- everything in one calendar ----------
   // Server calendars (Apps Script), the phone's own calendars (every Google account + Outlook on it)
   // and bookings found in Gmail, de-duplicated by title and start minute.
@@ -418,6 +436,6 @@
     DAY, iso, today0, parseDate, daysUntil, fmtDue, fmtTime, HOLIDAYS, VERSES, BELLS, verseFor, bibleUrl, EFFORT, CATS, CAT_LABEL,
     WORK_STATUS, JOB_STATUS, JOB_LABEL, DEFAULT_SETTINGS, FIRST,
     get state() { return state; }, set state(v) { state = v; }, load, save, blank, items, score, tier, capacity, isRestDay, restReport,
-    focusMinutes, allEvents, phoneKind, clashes, syncPayload, mergeSync, applySync, touch, alerts, parseQuick, greeting, uid, workTitle, internalDue, message, plan, seasons, patterns, easter
+    focusMinutes, origin, clearSamples, allEvents, phoneKind, clashes, syncPayload, mergeSync, applySync, touch, alerts, parseQuick, greeting, uid, workTitle, internalDue, message, plan, seasons, patterns, easter
   };
 })();

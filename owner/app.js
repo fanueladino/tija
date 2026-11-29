@@ -31,7 +31,8 @@
   function boot() {
     C.load();
     applyTheme();
-    if (API.isDemo() && !S().jobs.length && !S().work.length) seedDemo();
+    if (API.isDemo() && !S().jobs.length && !S().work.length && !S().settings.samplesCleared) seedDemo();
+    markOldSamples();
     if (location.hash === '#focus') view = 'focus';
     render();
     nativeConfigure();
@@ -156,7 +157,7 @@
             <p class="statline"><span class="${over.length ? 'hot' : ''}"><b data-count>${over.length}</b> late</span><i>·</i><span><b data-count>${dueToday.length}</b> today</span><i>·</i><span><b data-count>${week.length}</b> this week</span></p>
             ${dayRibbon()}
             <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center">
-              ${API.aiReady() ? chip('ai-plan', '✦ Plan') : ''}${chip('brief-audio', '▶ Briefing')}${chip('overwhelm', 'Breathe')}${late ? chip('shutdown', 'Close the day') : ''}
+              ${API.aiReady() ? chip('ai-plan', '✦ Plan') : ''}${chip('ask', '✦ Ask')}${chip('brief-audio', '▶ Briefing')}${chip('overwhelm', 'Breathe')}${late ? chip('shutdown', 'Close the day') : ''}
               ${!checkin.energy && !late ? `<span class="tide-mini" role="group" aria-label="How is your energy?">${[1, 2, 3, 4, 5].map(n => `<button data-energy="${n}" aria-label="Energy ${n} of 5">${['🌑', '🌘', '🌗', '🌖', '🌕'][n - 1]}</button>`).join('')}</span>` : ''}
             </div>
           </section>
@@ -280,6 +281,7 @@
                 <div class="set-row"><div class="l"><b>Sync</b><small>${API.isDemo() ? 'Off. Each device keeps its own copy.' : 'On. Your phone and Mac show the same thing.'}</small></div><button class="btn" data-act="connect">${API.isDemo() ? 'Set up' : 'Change'}</button></div>
                 ${N() ? phoneRows() : ''}
                 <div class="set-row"><div class="l"><b>Deadlines in your calendar app</b><small>Shows Tija deadlines in Google or Apple Calendar</small></div><button class="btn" data-act="ics" ${API.isDemo() ? 'disabled' : ''}>Copy link</button></div>
+                ${[...st.jobs, ...st.work, ...st.events].some(x => x.sample) ? '<div class="set-row"><div class="l"><b>Sample data</b><small>Made-up jobs shown in demo mode</small></div><button class="btn" data-act="clear-samples">Clear</button></div>' : ''}
                 <div class="set-row"><div class="l"><b>Notifications</b><small>Clashes, deadlines, bookings, morning and evening</small></div><button class="switch" role="switch" aria-checked="${st.settings.notify}" data-toggle="notify" aria-label="Notifications"></button></div>
               </div>
             </section>
@@ -326,7 +328,7 @@
   function rowItem(i) {
     return `<button class="row-item" data-open="${esc(i.id)}">
       <span class="prio ${i.done ? '' : 'p' + i.p}" aria-label="${i.done ? 'Done' : 'Priority ' + i.p}">${i.done ? '✓' : 'P' + i.p}</span>
-      <span><span class="t">${esc(i.title)}</span><span class="m"><span class="src src-${i.source}" aria-hidden="true"></span>${esc(i.who || (i.source === 'personal' ? 'Personal' : ''))}${LOUD.has(i.status) && !(i.status === 'new' && i.source !== 'client') ? statusChip(i) : ''}</span></span>
+      <span><span class="t">${esc(i.title)}</span><span class="m"><span class="src src-${i.source}" aria-hidden="true"></span>${esc(i.who || (i.source === 'personal' ? 'Personal' : ''))}${i.ref && i.ref.sample ? '<span class="st st-sample">Sample</span>' : ''}${LOUD.has(i.status) && !(i.status === 'new' && i.source !== 'client') ? statusChip(i) : ''}</span></span>
       <span class="due ${dueCls(i)}">${C.fmtDue(i.due)}</span></button>`;
   }
   function summaryLine(over, today, pct) {
@@ -633,7 +635,7 @@
       <div class="set-group">
         <div class="set-row"><div class="l"><b>Chats & email</b><small>${on ? 'Watching. Scans every 3 hours.' : 'Off'}</small></div>${on ? '<span class="chip">On</span>' : '<button class="btn btn-ember" data-act="catcher-allow">Allow</button>'}</div>
         <div class="set-row"><div class="l"><b>Waiting to scan</b><small>${last ? 'Last scan ' + last : API.isDemo() ? 'Scans start once Google is connected' : 'No scan yet'}</small></div><span class="num">${st.pending || 0}</span></div>
-        <div class="set-row"><div class="l"><b>Names people call you</b></div><input class="input" style="width:150px;min-height:40px" data-setting="aliases" value="${esc(S().settings.aliases || '')}" placeholder="Fanuel, Fan"></div>
+        <div class="set-row"><div class="l"><b>Names people call you</b><small>Groups and emails count only when they use one of these</small></div><input class="input" style="width:150px;min-height:40px" data-setting="aliases" value="${esc(S().settings.aliases || '')}" placeholder="Name, full name, @username"></div>
         ${API.isDemo() ? '' : '<div class="set-row"><div class="l"><b>Scan now</b></div><button class="btn" data-act="catcher-scan">Scan</button></div>'}
       </div></section>`;
   }
@@ -668,6 +670,7 @@
       openSheet(`
         <p class="eyebrow">YouVersion · ${esc(w.contentType || 'Post')} · ${C.parseDate(w.date)?.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }) || ''}</p>
         <h2>${esc(it.title)}</h2>
+        <p class="origin">${esc(C.origin(it))}</p>
         <div class="stepper" role="group" aria-label="Status">${C.WORK_STATUS.map(s => `<button data-wstatus="${s}" data-id="${esc(id)}" aria-pressed="${w.status === s}">${s}</button>`).join('')}</div>
         ${w.copy ? `<p class="eyebrow">Design copy</p><div class="brief-md">${esc(w.copy)}</div>` : ''}
         ${w.caption ? `<p class="eyebrow" style="margin-top:12px">Caption</p><div class="brief-md">${esc(w.caption)}</div>` : ''}
@@ -682,7 +685,8 @@
     openSheet(`
       <p class="eyebrow">${esc(C.CAT_LABEL[j.category] || 'Job')}${client && j.client ? ' · ' + esc(j.client) : ''}</p>
       <h2>${esc(j.title)}</h2>
-      <p class="muted" style="margin:2px 0 10px"><span class="due ${dueCls(it)}" style="text-align:left">${meta}</span></p>
+      <p class="muted" style="margin:2px 0 6px"><span class="due ${dueCls(it)}" style="text-align:left">${meta}</span></p>
+      <p class="origin">${esc(C.origin(it))}</p>
       <div class="stepper" role="group" aria-label="Status">${C.JOB_STATUS.filter(s => client || ['new', 'in_progress', 'delivered'].includes(s)).map(s => `<button data-jstatus="${s}" data-id="${esc(id)}" aria-pressed="${j.status === s}">${C.JOB_LABEL[s]}</button>`).join('')}</div>
       ${j.status === 'new' && client
         ? `<div class="actions"><button class="btn btn-ember" data-act="accept" data-id="${esc(id)}">Accept</button><button class="btn" data-act="decline" data-id="${esc(id)}">Decline</button></div>`
@@ -829,6 +833,33 @@
       <p class="eyebrow" style="margin-top:16px">Tomorrow’s top three (suggested)</p>
       <ol style="margin:8px 0 0;padding-left:20px">${its.map(i => `<li style="margin:4px 0">${esc(i.title)} <span class="muted">· ${C.fmtDue(i.due)}</span></li>`).join('') || '<li>Nothing pressing. Rest.</li>'}</ol>
       <div class="actions"><button class="btn btn-primary" data-act="shutdown-save">Shutdown complete</button></div>`, 'shutdown');
+  }
+
+  // ---------- Ask Tija: questions about your own work, answered only from what Tija recorded ----------
+  function askRecords() {
+    return C.items().map(i => ({ title: i.title, who: i.who || '', due: i.due || '', status: i.status, done: !!i.done, from: C.origin(i) }))
+      .concat(C.allEvents().filter(e => !e.allDay).slice(0, 60).map(e => ({ title: e.title, when: e.start, calendar: e.calendar || '', from: e.kind === 'booking' ? 'Booking found in Gmail' : e.sample ? 'Sample data' : 'Your calendar' })));
+  }
+  function localAnswer(q) {
+    const words = q.toLowerCase().match(/[a-z0-9]{4,}/g) || [], stop = new Set(['what', 'where', 'when', 'which', 'this', 'that', 'from', 'with', 'come', 'came', 'about', 'there', 'have', 'does', 'they', 'mention']);
+    const keys = words.filter(w => !stop.has(w)); if (!keys.length) return [];
+    return C.items().map(i => ({ i, n: keys.filter(k => (i.title + ' ' + (i.who || '')).toLowerCase().includes(k)).length })).filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 3).map(x => x.i);
+  }
+  function openAsk() {
+    openSheet(`<p class="eyebrow">Ask Tija</p><h2>What do you want to know?</h2>
+      <p class="muted" style="margin-top:0">Answers come only from your own jobs, calendar and bookings.</p>
+      <div class="field"><input id="askq" class="input" placeholder="Where did the youth conference come from?" autocomplete="off" enterkeyhint="send"></div>
+      <div class="actions"><button class="btn btn-ember" data-act="ask-go">Ask</button></div><div id="askout" aria-live="polite"></div>`, 'ask');
+    const q = $('#askq'); q?.addEventListener('keydown', e => { if (e.key === 'Enter') askTija(); });
+  }
+  async function askTija() {
+    const q = ($('#askq')?.value || '').trim(), out = $('#askout'); if (!q || !out) return;
+    const hits = localAnswer(q);
+    const found = hits.length ? `<div class="ask-hits">${hits.map(i => `<button class="ask-hit" data-open="${esc(i.id)}"><b>${esc(i.title)}</b><span>${esc(C.origin(i))}</span></button>`).join('')}</div>` : '';
+    if (!API.aiReady()) { out.innerHTML = found || '<p class="muted">I can’t find that in Tija.</p>'; return; }
+    out.innerHTML = `<p class="muted">Thinking…</p>${found}`;
+    const r = await API.ai('ask', { question: q, today: C.iso(new Date()), records: askRecords() }).catch(e => ({ ok: false, error: e.message }));
+    out.innerHTML = (r.ok ? `<p class="ask-answer">${esc(r.answer)}</p>` : `<p class="muted">${esc(r.error)}</p>`) + found;
   }
 
   function openConnect() {
@@ -1138,6 +1169,9 @@
       case 'qa-save': quickSave(); break;
       case 'connect': openConnect(); break;
       case 'cal-allow': N()?.allowCalendars(); break;
+      case 'clear-samples': C.clearSamples(); S().settings.samplesCleared = true; C.save(); render(); toast('Sample data cleared'); break;
+      case 'ask': openAsk(); break;
+      case 'ask-go': askTija(); break;
       case 'gmail-add': N()?.addGmail(); break;
       case 'connect-save': API.setApiUrl($('#curl').value.trim()); API.setToken($('#ctok').value.trim()); closeSheet(); render(); sync(); break;
       case 'connect-clear': API.setApiUrl(''); API.setToken(''); closeSheet(); render(); break;
@@ -1190,27 +1224,36 @@
   });
 
   // ---------- demo data (generic, for first run without a backend) ----------
+  // Demo data seeded before samples were labelled: mark it once so it shows "Sample" and can be cleared.
+  function markOldSamples() {
+    const st = S(); if (st.settings.samplesMarked) return;
+    const titles = new Set(['Advent sermon series — slides + socials', 'Logo for a coffee roastery', 'Youth conference poster', 'Wedding invitation suite', 'Renew domain + back up portfolio']);
+    for (const j of st.jobs) if (titles.has(j.title) && !j.origin && !j.trackCode) j.sample = true;
+    for (const w of st.work) if (String(w.id).startsWith('Demo!')) w.sample = true;
+    for (const e of st.events) if (['e1', 'e2', 'e3'].includes(e.id)) e.sample = true;
+    st.settings.samplesMarked = true; C.save();
+  }
   function seedDemo() {
     const st = S(), now = new Date(), d = n => C.iso(new Date(now.getTime() + n * C.DAY)), at = new Date().toISOString();
-    const job = (o) => ({ id: C.uid(), source: 'client', status: 'accepted', urgency: 'standard', createdAt: at, updatedAt: at, history: [{ status: 'new', at }], revisions: 0, ...o });
+    const job = (o) => ({ id: C.uid(), sample: true, source: 'client', status: 'accepted', urgency: 'standard', createdAt: at, updatedAt: at, history: [{ status: 'new', at }], revisions: 0, ...o });
     st.jobs = [
       job({ title: 'Advent sermon series — slides + socials', client: 'Grace Fellowship', category: 'church', due: d(2), status: 'in_progress', contact: { name: 'Pastor Daniel', email: 'office@example.org', whatsapp: '+254700000000' }, brief: { summary: '# Advent sermon series\n\nDeliverables: 16:9 slide set, 1080x1350 post, 1080x1920 story.\nScripture: Isaiah 9:6 (NIV)\nTone: hopeful, warm, modern.\n\nOpen questions: final speaker list.', completeness: 82 } }),
       job({ title: 'Logo for a coffee roastery', client: 'Highland Roasters', category: 'logo', due: d(9), urgency: 'standard', effortHrs: 14, contact: { name: 'Wanjiru', email: 'hello@example.com' }, brief: { summary: '# Highland Roasters — logo\n\nPersonality: warm, crafted, rooted.\nAvoid: generic coffee bean icons.\nUses: bag labels, signage, IG avatar.', completeness: 91 } }),
       job({ title: 'Youth conference poster', client: 'Kingdom Youth', category: 'event', due: d(-1), urgency: 'rush', status: 'revisions', revisions: 1, contact: { name: 'Brian', whatsapp: '+254711111111' } }),
       job({ title: 'Wedding invitation suite', client: 'A & J', category: 'print', due: d(15), status: 'new', urgency: 'flexible', contact: { name: 'Amani', email: 'amani@example.com' } }),
-      { id: C.uid('p'), source: 'personal', title: 'Renew domain + back up portfolio', category: 'personal', status: 'new', due: d(4), urgency: 'standard', effortHrs: 1, createdAt: at, updatedAt: at }
+      { id: C.uid('p'), sample: true, source: 'personal', title: 'Renew domain + back up portfolio', category: 'personal', status: 'new', due: d(4), urgency: 'standard', effortHrs: 1, createdAt: at, updatedAt: at }
     ];
     st.work = [
-      { id: 'Demo!3', date: d(0), status: 'In Progress', topic: 'Prayer reel — refuge', contentType: 'Reel', copy: 'A Prayer for Refuge', caption: '', visuals: '', link: '' },
-      { id: 'Demo!4', date: d(1), status: 'Not Started', topic: '', contentType: 'Carousel', copy: 'The end of a matter is better than its beginning.', caption: '', visuals: '', link: '' },
-      { id: 'Demo!5', date: d(3), status: 'Ready for Review', topic: '5 questions before the year ends', contentType: 'Carousel', copy: '', caption: '', visuals: '', link: '' },
-      { id: 'Demo!6', date: d(-3), status: 'Published', topic: 'Verse of the Day collab', contentType: 'Reel', copy: '', caption: '', visuals: '', link: '' }
+      { sample: true, id: 'Demo!3', date: d(0), status: 'In Progress', topic: 'Prayer reel — refuge', contentType: 'Reel', copy: 'A Prayer for Refuge', caption: '', visuals: '', link: '' },
+      { sample: true, id: 'Demo!4', date: d(1), status: 'Not Started', topic: '', contentType: 'Carousel', copy: 'The end of a matter is better than its beginning.', caption: '', visuals: '', link: '' },
+      { sample: true, id: 'Demo!5', date: d(3), status: 'Ready for Review', topic: '5 questions before the year ends', contentType: 'Carousel', copy: '', caption: '', visuals: '', link: '' },
+      { sample: true, id: 'Demo!6', date: d(-3), status: 'Published', topic: 'Verse of the Day collab', contentType: 'Reel', copy: '', caption: '', visuals: '', link: '' }
     ];
     const t = (h, m) => { const x = new Date(); x.setHours(h, m, 0, 0); return x.toISOString(); };
     st.events = [
-      { id: 'e1', title: 'Team stand-up', start: t(9, 0), end: t(9, 30), allDay: false, calendar: 'Work', kind: 'work' },
-      { id: 'e2', title: 'Design review', start: t(14, 0), end: t(15, 0), allDay: false, calendar: 'Work', kind: 'work' },
-      { id: 'e3', title: 'Day off', start: d(6), end: d(7), allDay: true, calendar: 'Personal', kind: 'off' }
+      { sample: true, id: 'e1', title: 'Team stand-up', start: t(9, 0), end: t(9, 30), allDay: false, calendar: 'Work', kind: 'work' },
+      { sample: true, id: 'e2', title: 'Design review', start: t(14, 0), end: t(15, 0), allDay: false, calendar: 'Work', kind: 'work' },
+      { sample: true, id: 'e3', title: 'Day off', start: d(6), end: d(7), allDay: true, calendar: 'Personal', kind: 'off' }
     ];
     C.save();
   }
