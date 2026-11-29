@@ -78,9 +78,13 @@
   const JOB_STATUS = ['new', 'accepted', 'in_progress', 'review', 'revisions', 'delivered', 'archived'];
   const JOB_LABEL = { new: 'New', accepted: 'Scheduled', in_progress: 'In progress', review: 'In review', revisions: 'Revisions', delivered: 'Delivered', archived: 'Archived' };
 
+  // Title from the sheet: topic (minus inspo URLs), plus the copy's first real line when the topic is just a label like "Prayer"
   function workTitle(w) {
-    const first = (w.topic || '').trim() || (w.copy || '').split('\n').map(s => s.replace(/^["“]+/, '').trim()).find(Boolean) || 'Untitled post';
-    return first.length > 70 ? first.slice(0, 68) + '…' : first;
+    const topic = (w.topic || '').replace(/\s*[-–—]?\s*(inspo:?\s*)?https?:\/\/\S+/gi, '').trim();
+    const line = (w.copy || '').split('\n').map(s => s.replace(/^["“'‘]+|["”'’]+$/g, '').trim())
+      .find(s => s && !/^(slide|frame|scene)\s*\d+\b/i.test(s) && !/^swipe/i.test(s)) || '';
+    let t = topic && line && topic.split(/\s+/).length <= 2 && !line.toLowerCase().includes(topic.toLowerCase()) ? `${topic} · ${line}` : topic || line || 'Untitled post';
+    return t.length > 70 ? t.slice(0, 68) + '…' : t;
   }
   function workEffort(w) { const t = (w.contentType || '').toLowerCase(); return /carousel/.test(t) ? 3 : /reel|video/.test(t) ? 3 : 2; }
 
