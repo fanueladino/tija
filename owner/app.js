@@ -90,6 +90,7 @@
 
   const VIEWS = {
     today() {
+      const gate = restGate(); if (gate) return gate;
       const st = S(), its = C.items(), open = its.filter(i => !i.done);
       const over = open.filter(i => C.daysUntil(i.due) < 0), dueToday = open.filter(i => C.daysUntil(i.due) === 0);
       const week = open.filter(i => { const d = C.daysUntil(i.due); return d >= 0 && d <= 7; });
@@ -109,6 +110,7 @@
             <p class="eyebrow">${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
             <h1>${C.greeting()}${name}.</h1>
             <p class="sub">${restLabel ? `Today is <b>${esc(restLabel)}</b>. Nothing here is more urgent than rest.` : summaryLine(over, dueToday, pct)}</p>
+            <div class="row" style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="chip" data-act="brief-audio" style="min-height:36px;border:1px solid var(--line)">▶ Morning briefing</button><button class="chip" data-act="overwhelm" style="min-height:36px;border:1px solid var(--line)">I’m overwhelmed</button></div>
             <div class="hero-stats">
               <div class="stat ${over.length ? 'hot' : ''}"><b>${over.length}</b><span>OVERDUE</span></div>
               <div class="stat ${dueToday.length ? 'warm' : ''}"><b>${dueToday.length}</b><span>TODAY</span></div>
@@ -139,6 +141,8 @@
             <div class="pad" style="padding-bottom:0"><p class="eyebrow">Today’s shape</p></div>
             <div class="timeline">${todayTimeline()}</div>
           </section>
+          ${todayPlanCard()}
+          ${radarCard()}
           <section class="card pad">
             <p class="eyebrow">Next 7 days</p>
             <p style="margin:6px 0 10px"><b class="num">${pct}%</b> <span class="muted">of your focus capacity is spoken for</span></p>
@@ -203,6 +207,7 @@
               <div class="cap" role="img" aria-label="Fourteen day load chart">${cap.map((c, i) => `<div class="cap-col ${i === 0 ? 'today' : ''}" title="${c.date.toDateString()}: ${c.load.toFixed(1)}h of ${c.cap.toFixed(1)}h${c.rest ? ' · ' + c.rest : ''}"><div class="cap-bar ${c.rest ? 'rest' : c.ratio > 1 ? 'over' : c.ratio > .8 ? 'high' : ''}" style="height:${c.rest ? 100 : Math.max(6, Math.min(100, c.ratio / maxR * 100))}%">${c.rest ? '' : `<i style="height:100%"></i>`}</div><span>${'SMTWTFS'[c.date.getDay()]}</span><span>${c.date.getDate()}</span></div>`).join('')}</div>
               <div class="pad">${capInsight(cap)}</div>
             </section>
+            ${weekPlanCard()}
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Ebenezer stones · ${new Date().getFullYear()}</p><p class="muted" style="font-size:13px;margin:4px 0 0">“Thus far the LORD has helped us.” — 1 Samuel 7:12. One stone for every finished piece.</p></div>
               <div class="stones" aria-label="${stones.length} finished pieces">${stones.map(s => `<span class="stone ${s.source === 'work' ? 'work' : ''}" title="${esc(s.title)}"></span>`).join('') || '<span class="muted" style="font-size:14px">Your first stone is one delivery away.</span>'}</div>
@@ -321,6 +326,59 @@
     const cand = [...top].reverse().find(i => i.source === 'client' && i.status !== 'review' && i.ref.contact);
     if (!cand) return `<p class="muted" style="font-size:13px;margin:10px 0 0">You’re over capacity. Consider moving a personal task.</p>`;
     return `<p style="font-size:13px;margin:10px 0 0">You’re over capacity. The lowest-priority client piece is <b>${esc(cand.title)}</b>.</p><button class="btn" style="margin-top:8px;width:100%" data-act="reschedule" data-id="${esc(cand.id)}">Draft a kind reschedule message</button>`;
+  }
+
+  function restGate() {
+    const st = S(), k = C.iso(new Date()), h = new Date().getHours(), rest = C.isRestDay(C.today0());
+    if (st._peek === k) return '';
+    const night = h >= 22 || h < 5;
+    if (!rest && !night) return '';
+    const [v, ref] = night ? ['In peace I will lie down and sleep, for you alone, LORD, make me dwell in safety.', 'Psalm 4:8'] : C.verseFor(k + 'sabbath');
+    return `<section class="card hero" style="min-height:60dvh;display:grid;place-items:center;text-align:center">
+      <div><p class="eyebrow">${night ? 'Night' : esc(rest)}</p><h1 style="margin:10px 0">${night ? 'Rest <em>well</em>.' : 'A day to <em>rest</em>.'}</h1>
+      <p class="verse display" style="font-style:italic;font-size:26px;max-width:24ch;margin:18px auto 6px">“${esc(v)}”</p><p class="muted" style="letter-spacing:.1em;font-size:12px;text-transform:uppercase">${ref} · NIV</p>
+      <p class="muted" style="max-width:36ch;margin:18px auto">${night ? 'Your list will still be here in the morning. Tomorrow-you will do better work rested.' : 'Your work is safely written down. Today it does not need you.'}</p>
+      <button class="btn btn-ghost" data-act="peek">I really need to look</button></div></section>`;
+  }
+  function todayPlanCard() {
+    const p = C.plan(1).days[0];
+    if (p.rest) return '';
+    return `<section class="card"><div class="pad" style="padding-bottom:4px"><p class="eyebrow">Today’s plan · ${p.blocks.reduce((a, b) => a + b.hrs, 0)}h</p></div>
+      ${p.blocks.length ? `<div class="list">${p.blocks.map(b => `<button class="row-item" data-open="${esc(b.id)}"><span class="prio p${b.p}">${b.hrs}h</span><span><span class="t">${esc(b.title)}</span></span><span class="src src-${b.source}"></span></button>`).join('')}</div>` : `<p class="muted pad" style="margin:0;font-size:14px">${new Date().getHours() >= 17 ? 'The work day is done. What’s left can wait for tomorrow.' : 'Nothing planned. A good day to get ahead or rest.'}</p>`}</section>`;
+  }
+  function weekPlanCard() {
+    const { days, atRisk } = C.plan(7), pat = C.patterns();
+    return `<section class="card"><div class="pad" style="padding-bottom:0"><p class="eyebrow">This week, laid out</p><p class="muted" style="font-size:13px;margin:4px 0 0">Highest priority first, finished before each deadline’s buffer.</p></div>
+      ${atRisk.length ? `<div class="pad" style="padding-bottom:0"><p style="margin:0;font-size:14px;color:var(--rose)"><b>At risk:</b> ${atRisk.map(a => `${esc(a.title)} (${a.short}h short)`).join(', ')}. Move a date, cut scope, or ask for help.</p></div>` : ''}
+      <div class="pad" style="display:grid;gap:12px">${days.map((d, i) => `<div><p style="margin:0 0 4px;font-weight:600;font-size:14px">${i === 0 ? 'Today' : d.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric' })} ${d.rest ? `<span class="chip" style="background:color-mix(in srgb,var(--sage) 22%,transparent);color:var(--sage)">${esc(d.rest)}</span>` : `<span class="muted num" style="font-weight:400;font-size:12px">${(d.cap - d.free).toFixed(1)}/${d.cap.toFixed(1)}h</span>`}</p>${d.blocks.map(b => `<button class="chip" data-open="${esc(b.id)}" style="margin:2px 4px 2px 0;border:0;min-height:30px"><span class="src src-${b.source}"></span>${esc(b.title.length > 34 ? b.title.slice(0, 32) + '…' : b.title)} · ${b.hrs}h</button>`).join('') || (d.rest ? '' : '<span class="muted" style="font-size:13px">Open space</span>')}</div>`).join('')}</div>
+      ${pat ? `<div class="pad" style="padding-top:0"><p style="margin:0;font-size:14px">You focus best around <b>${pat.bestStart}:00–${pat.bestEnd}:00</b> (${pat.share}% of deep work). Guard that window.</p></div>` : ''}</section>`;
+  }
+  function radarCard() {
+    const r = C.seasons(75).slice(0, 4); if (!r.length) return '';
+    return `<section class="card pad"><p class="eyebrow">Seasonal radar</p>${r.map(x => `<div style="display:flex;justify-content:space-between;gap:10px;margin-top:10px"><div><b style="font-weight:600">${esc(x.name)}</b><div class="muted" style="font-size:13px">${esc(x.hint)}${x.days === 0 || !x.startBy ? '' : C.daysUntil(x.startBy) >= 0 ? ` · start by ${C.fmtDue(x.startBy)}` : ' · <span style="color:var(--ember)">design window open now</span>'}</div></div><span class="due num">${x.days === 0 ? 'Today' : 'in ' + x.days + 'd'}</span></div>`).join('')}</section>`;
+  }
+  function speakBriefing() {
+    if (!('speechSynthesis' in window)) { toast('Speech isn’t available here'); return; }
+    if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
+    const its = C.items().filter(i => !i.done).sort((a, b) => b.score - a.score), over = its.filter(i => C.daysUntil(i.due) < 0), today = its.filter(i => C.daysUntil(i.due) === 0);
+    const plan = C.plan(1).days[0], ev = S().events.filter(e => !e.allDay && e.start.slice(0, 10) === C.iso(new Date()) && new Date(e.start) > new Date());
+    const [v, ref] = C.verseFor(C.iso(new Date()));
+    const parts = [`${C.greeting()}${S().settings.name ? ', ' + S().settings.name : ''}.`, v + ' ' + ref.replace(':', ', verse ') + '.',
+      C.isRestDay(C.today0()) ? 'Today is a rest day. Nothing on your list is more important than that.' : '',
+      over.length ? `${over.length} item${over.length > 1 ? 's are' : ' is'} overdue, starting with ${over[0].title}.` : 'Nothing is overdue.',
+      today.length ? `Due today: ${today.map(i => i.title).join(', ')}.` : '',
+      its[0] ? `If you do one thing, make it ${its[0].title}.` : '',
+      ev.length ? `You have ${ev.length} meeting${ev.length > 1 ? 's' : ''}, the next is ${ev[0].title} at ${C.fmtTime(ev[0].start)}.` : '',
+      plan.blocks.length ? `Your plan holds ${plan.blocks.reduce((a, b) => a + b.hrs, 0)} focused hours.` : '', 'Go gently. You are not behind on being loved.'];
+    const u = new SpeechSynthesisUtterance(parts.filter(Boolean).join(' ')); u.rate = .98; u.pitch = 1; speechSynthesis.speak(u);
+  }
+  function openOverwhelm() {
+    const one = C.items().filter(i => !i.done).sort((a, b) => b.score - a.score)[0];
+    openSheet(`<p class="eyebrow">Breathe first</p><h2>Only one thing exists right now.</h2>
+      <div class="ring breathing" style="width:160px;margin:18px auto"><div class="lbl">in 4 · out 6</div></div>
+      ${one ? `<p class="display" style="font-size:28px;text-align:center;margin:0">${esc(one.title)}</p><p class="first-step" style="margin:14px auto;max-width:42ch">Smallest next step: ${esc(C.FIRST[one.cat] || C.FIRST.other)}</p>
+      <div class="actions"><button class="btn btn-ember" data-act="focus-on" data-id="${esc(one.id)}">15 minutes on this</button><button class="btn" data-act="pray">Pray first</button></div>` : '<p style="text-align:center">Nothing is waiting. Rest.</p>'}
+      <p class="muted" style="font-size:13px;text-align:center;margin-top:16px">Everything else is still safely written down. You don’t have to hold it.</p>`, 'overwhelm');
   }
 
   // ---------- sheets ----------
@@ -653,13 +711,16 @@
     switch (d.act) {
       case 'close': closeSheet(); break;
       case 'sync': sync(); break;
-      case 'pray': openPrayer(); break;
+      case 'pray': closeSheet(); openPrayer(); break;
+      case 'brief-audio': speakBriefing(); break;
+      case 'overwhelm': openOverwhelm(); break;
+      case 'peek': S()._peek = C.iso(new Date()); render(); break;
       case 'quick': openQuickAdd(); break;
       case 'qa-save': quickSave(); break;
       case 'connect': openConnect(); break;
       case 'connect-save': API.setApiUrl($('#curl').value.trim()); API.setToken($('#ctok').value.trim()); closeSheet(); render(); sync(); break;
       case 'connect-clear': API.setApiUrl(''); API.setToken(''); closeSheet(); render(); break;
-      case 'focus-on': timer.taskId = d.id; view = 'focus'; closeSheet(); render(); break;
+      case 'focus-on': timer.taskId = d.id; if (sheetOpen === 'overwhelm' && timer.phase === 'idle') timer.mode = 'sprint'; view = 'focus'; closeSheet(); render(); break;
       case 'timer-toggle': toggleTimer(); break;
       case 'timer-stop': stopTimer(); break;
       case 'deliver': openDeliver(d.id); break;

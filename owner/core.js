@@ -155,6 +155,52 @@
     return { daysSinceRest: since, focusHoursWeek: Math.round(week * 10) / 10, weekCap, debt: Math.max(0, Math.round((since - 6) * 10 + Math.max(0, week - weekCap) * 4)) };
   }
 
+
+  // ---------- week planner: front-load each open item into free capacity before its due date ----------
+  function loggedHours(id) { return state.focusLog.filter(f => f.id === id).reduce((a, f) => a + f.min, 0) / 60; }
+  function plan(days = 7) {
+    const cols = capacity(days).map(c => ({ date: c.date, rest: c.rest, cap: c.cap, free: c.cap, blocks: [] }));
+    const hour = new Date().getHours() + new Date().getMinutes() / 60;
+    const [eh] = state.settings.workEnd.split(':').map(Number), [sh] = state.settings.workStart.split(':').map(Number);
+    if (!cols[0].rest) cols[0].free = Math.max(0, cols[0].cap * Math.min(1, Math.max(0, (eh - hour) / Math.max(1, eh - sh))));
+    const atRisk = [];
+    const open = items().filter(i => !i.done && i.status !== 'review' && i.status !== 'Ready for Review' && !(i.status === 'new' && i.source === 'client')).sort((a, b) => b.score - a.score);
+    for (const it of open) {
+      let need = Math.max(0, it.effort - loggedHours(it.id)); if (need < .25) continue;
+      const due = internalDue(it), last = Math.min(days - 1, Math.max(due, 0));
+      for (let i = 0; i <= last && need > .01; i++) {
+        const c = cols[i]; if (c.rest || c.free < .25) continue;
+        const h = Math.min(need, c.free, 3);            // max 3h of one thing per day keeps eyes fresh
+        c.blocks.push({ id: it.id, title: it.title, hrs: Math.round(h * 4) / 4, source: it.source, p: it.p }); c.free -= h; need -= h;
+      }
+      if (need > .25 && due < days) atRisk.push({ id: it.id, title: it.title, short: Math.round(need * 10) / 10, due: it.due });
+    }
+    return { days: cols, atRisk };
+  }
+
+  // ---------- seasonal radar: church year + Kenyan holidays ahead, so seasonal design starts early ----------
+  function easter(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1; return new Date(y, mo - 1, da); }
+  function seasons(lookDays = 75) {
+    const t = today0(), out = [];
+    for (const y of [t.getFullYear(), t.getFullYear() + 1]) {
+      const E = easter(y), add = (d, n) => new Date(d.getTime() + n * DAY);
+      const xmas = new Date(y, 11, 25), adv = add(xmas, -((xmas.getDay() || 7) + 21));
+      [[add(E, -46), 'Ash Wednesday · Lent begins', 'Lent series graphics, devotional plans'], [add(E, -7), 'Palm Sunday', 'Holy Week series'], [add(E, -2), 'Good Friday', 'Service slides + social'], [E, 'Easter Sunday', 'Easter series, invites, social, slides'], [add(E, 49), 'Pentecost', 'Pentecost Sunday graphics'],
+       [adv, 'Advent begins', 'Advent series, candle Sundays, social'], [new Date(y, 11, 24), 'Christmas Eve', 'Carols / service invites'], [xmas, 'Christmas Day', 'Christmas social + slides'], [new Date(y, 11, 31), 'Crossover night', 'New Year service graphics'], [new Date(y, 0, 1), 'New Year', 'Year verse, fasting & prayer series']]
+        .forEach(([d, name, hint]) => { const n = Math.round((d - t) / DAY); if (n >= 0 && n <= lookDays) out.push({ date: iso(d), days: n, name, hint, startBy: iso(add(d, -21)) }); });
+    }
+    for (const [k, v] of Object.entries(HOLIDAYS)) { const n = daysUntil(k); if (n >= 0 && n <= 30 && !out.some(o => o.date === k)) out.push({ date: k, days: n, name: v, hint: 'Public holiday — plan around it', startBy: null }); }
+    return out.sort((a, b) => a.days - b.days);
+  }
+
+  // ---------- patterns: when do you focus best? ----------
+  function patterns() {
+    const byHour = Array(24).fill(0); for (const f of state.focusLog) { const end = new Date(f.at); const h = new Date(end.getTime() - f.min * 3e4).getHours(); byHour[h] += f.min; }
+    const total = byHour.reduce((a, b) => a + b, 0); if (total < 180) return null;
+    let best = 0, bh = 9; for (let h = 5; h < 22; h++) { const w = byHour[h] + byHour[h + 1]; if (w > best) { best = w; bh = h; } }
+    return { bestStart: bh, bestEnd: bh + 2, share: Math.round(best / total * 100) };
+  }
+
   // ---------- quick add parser ----------
   const DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
   function parseQuick(text) {
@@ -200,6 +246,6 @@
     DAY, iso, today0, parseDate, daysUntil, fmtDue, fmtTime, HOLIDAYS, VERSES, BELLS, verseFor, EFFORT, CATS, CAT_LABEL,
     WORK_STATUS, JOB_STATUS, JOB_LABEL, DEFAULT_SETTINGS, FIRST,
     get state() { return state; }, set state(v) { state = v; }, load, save, blank, items, score, tier, capacity, isRestDay, restReport,
-    focusMinutes, parseQuick, greeting, uid, workTitle, internalDue
+    focusMinutes, parseQuick, greeting, uid, workTitle, internalDue, plan, seasons, patterns, easter
   };
 })();

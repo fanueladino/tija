@@ -93,10 +93,11 @@ body { min-height: 100dvh; overflow-x: hidden; }
 .filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 
 /* timeline */
-.timeline { position: relative; padding: 8px 16px 8px 64px; }
+.timeline { position: relative; padding: 8px 16px 12px 76px; }
+.timeline::before { content: ""; position: absolute; left: 65px; top: 18px; bottom: 22px; width: 1px; background: var(--line); }
 .tl-item { position: relative; padding: 10px 0; }
-.tl-item::before { content: attr(data-time); position: absolute; left: -54px; top: 12px; font: 500 12px var(--f-mono); color: var(--muted); width: 44px; text-align: right; }
-.tl-item::after { content: ""; position: absolute; left: -6px; top: 16px; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.tl-item::before { content: attr(data-time); position: absolute; left: -70px; top: 12px; font: 500 12px var(--f-mono); color: var(--muted); width: 46px; text-align: right; }
+.tl-item::after { content: ""; position: absolute; left: -15px; top: 16px; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .tl-item.k-rest::after, .tl-item.k-off::after { background: var(--sage); }
 .tl-item.k-work::after { background: var(--sky); } .tl-item.k-church::after { background: var(--gold); } .tl-item.k-prayer::after { background: var(--gold); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 30%, transparent); }
 .tl-item.now::after { background: var(--ember); box-shadow: 0 0 0 5px color-mix(in srgb, var(--ember) 30%, transparent); }
