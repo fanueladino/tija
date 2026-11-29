@@ -687,16 +687,24 @@
     el.addEventListener('click', e => { const x = e.target.closest('[data-b]'); if (!x) return; el.remove(); if (x.dataset.b === 'go') openPrayer(b); else { delete S().bellsDone[key]; (S().snooze ||= {})[key] = Date.now() + 10 * 6e4; C.save(); } });
     setTimeout(() => el.remove(), 5 * 6e4);
   }
+  // Prayer pause in the Bible App's language: verse rises word by word, a highlight sweeps across it, then open it in the Bible App
   function openPrayer(bell) {
     const b = bell || { label: 'Selah', prompt: 'Pause. Breathe in for four, out for six. Hand it back.' };
     const [v, ref] = C.verseFor(C.iso(new Date()) + b.label);
+    const words = v.split(' ').map((w, i) => `<span class="vw" style="--k:${i}">${esc(w)}</span>`).join(' ');
     const el = document.createElement('div'); el.className = 'prayer'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', b.label);
-    el.innerHTML = `<div><p class="eyebrow">${esc(b.label)}</p><div class="breath" aria-hidden="true"></div><p class="verse">“${esc(v)}”</p><p class="ref">${esc(ref)} · NIV</p><p style="max-width:34ch;margin:18px auto;color:var(--ink-2)">${esc(b.prompt)}</p><p class="muted num" id="pcount" style="font-size:0.8125rem">60</p><button class="btn btn-primary" id="pdone">Amen</button></div>`;
+    el.innerHTML = `<div class="prayer-inner"><p class="eyebrow">${esc(b.label)}</p><div class="breath" aria-hidden="true"></div>
+      <figure class="verse-card"><blockquote class="verse"><mark class="sweep" style="--n:${v.split(' ').length}">${words}</mark></blockquote>
+      <figcaption class="ref">${esc(ref)} · NIV</figcaption></figure>
+      <p class="prompt">${esc(b.prompt)}</p><p class="muted num" id="pcount" style="font-size:.8125rem">60</p>
+      <div class="actions" style="justify-content:center"><button class="btn btn-primary" id="pdone">Amen</button><a class="btn" href="${C.bibleUrl(ref)}" target="_blank" rel="noopener">Open in Bible App</a></div>
+      <p style="margin-top:10px"><a class="muted" style="font-size:.875rem" href="${C.bibleUrl(ref, true)}" target="_blank" rel="noopener">Read the whole chapter →</a></p></div>`;
     document.body.appendChild(el);
     let n = 60; const t = setInterval(() => { n--; const c = el.querySelector('#pcount'); if (c) c.textContent = n > 0 ? n : 'Take your time'; if (n <= 0) clearInterval(t); }, 1000);
     el.querySelector('#pdone').onclick = () => { clearInterval(t); el.remove(); };
     el.querySelector('#pdone').focus();
   }
+
 
   // ---------- focus timer ----------
   let wakeLock = null;

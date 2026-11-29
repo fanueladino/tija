@@ -44,7 +44,7 @@ body { min-height: 100dvh; overflow-x: hidden; }
 /* hero */
 .hero { padding: 22px 20px 20px; position: relative; overflow: hidden; }
 .hero h1 { font-size: clamp(38px, 9vw, 60px); }
-.hero h1 em { font-style: italic; color: var(--ember-ink); }
+.hero h1 em { font-style: normal; color: var(--ember-ink); }
 .hero .sub { margin-top: 8px; color: var(--ink-2); max-width: 46ch; }
 .hero-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 18px; }
 .stat { padding: 12px 10px; border-radius: var(--r-m); background: var(--card-2); border: 1px solid var(--line); }
@@ -76,7 +76,7 @@ body { min-height: 100dvh; overflow-x: hidden; }
 .src { width: 10px; height: 10px; border-radius: 50%; }
 .src-client { background: var(--ember); } .src-work { background: var(--sky); } .src-personal { background: var(--sage); }
 .prio { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font: 600 0.8125rem var(--f-mono); background: var(--bg-2); }
-.prio.p1 { background: var(--rose-ink); color: #fff; } .prio.p2 { background: var(--ember); color: var(--on-accent); } .prio.p3 { background: var(--gold); color: var(--on-accent); }
+.prio.p1 { background: var(--rose-ink); color: #fff; } .prio.p2 { background: var(--ember); color: var(--on-accent); } .prio.p3 { background: var(--gold); color: #2B2210; }
 
 .st { font-size: 0.6875rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--bg-2); color: var(--ink-2); white-space: nowrap; }
 .st-review, .st-Ready { background: color-mix(in srgb, var(--plum) 20%, transparent); color: var(--plum-ink); }
@@ -115,7 +115,7 @@ body { min-height: 100dvh; overflow-x: hidden; }
 
 /* meters */
 .meter { height: 10px; border-radius: 99px; background: var(--bg-2); overflow: hidden; }
-.meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--sage), var(--gold), var(--ember)); border-radius: inherit; transition: width .6s var(--ease); }
+.meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--sage), var(--gold), var(--rose)); border-radius: inherit; transition: width .6s var(--ease); }
 
 /* sheet / modal */
 .scrim { position: fixed; inset: 0; background: rgba(10,8,6,.45); z-index: 60; animation: fade .2s; backdrop-filter: blur(3px); }
@@ -154,14 +154,14 @@ textarea.input { min-height: 110px; resize: vertical; }
 
 /* prayer overlay */
 .prayer { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 24px; text-align: center;
-  background: radial-gradient(80% 60% at 50% 40%, color-mix(in srgb, var(--gold) 35%, var(--bg)), var(--bg)); animation: fade .6s; }
+  background: radial-gradient(80% 60% at 50% 40%, color-mix(in srgb, var(--ember) 30%, var(--bg)), var(--bg)); animation: fade .6s; }
 .prayer .verse { font: italic 400 clamp(28px, 7vw, 46px)/1.15 var(--f-display); max-width: 22ch; margin: 18px auto 10px; text-wrap: balance; }
 .prayer .ref { font-size: 0.875rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.prayer .breath { width: 120px; height: 120px; border-radius: 50%; margin: 0 auto; background: radial-gradient(circle, var(--gold), transparent 70%); animation: breathe 10s ease-in-out infinite; }
+.prayer .breath { width: 120px; height: 120px; border-radius: 50%; margin: 0 auto; background: radial-gradient(circle, color-mix(in srgb, var(--ember) 70%, #fff), transparent 70%); animation: breathe 10s ease-in-out infinite; }
 
 /* stones (Ebenezer) */
 .stones { display: flex; flex-wrap: wrap; gap: 6px; padding: 16px; min-height: 60px; }
-.stone { width: 22px; height: 18px; border-radius: 50% 46% 52% 48% / 60% 55% 45% 40%; background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 70%, #fff), color-mix(in srgb, var(--ember) 60%, #6b4a2a)); box-shadow: inset -2px -3px 4px rgba(0,0,0,.18); }
+.stone { width: 22px; height: 18px; border-radius: 50% 46% 52% 48% / 60% 55% 45% 40%; background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 70%, #fff), color-mix(in srgb, var(--ember) 70%, #1f3836)); box-shadow: inset -2px -3px 4px rgba(0,0,0,.18); }
 .stone.work { background: linear-gradient(160deg, color-mix(in srgb, var(--sky) 60%, #fff), color-mix(in srgb, var(--sky) 70%, #223)); }
 
 /* toasts */
@@ -284,3 +284,21 @@ textarea.input { min-height: 110px; resize: vertical; }
 .cycle-dots { display: flex; gap: 8px; justify-content: center; margin-top: -6px; }
 .cycle-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); transition: background .4s, transform .4s var(--bounce); }
 .cycle-dots i.on { background: var(--sky-ink); transform: scale(1.15); }
+
+/* Ocean breath: the background glow swells and settles like a slow breath (in 4s, out 6s) */
+.glow { height: 520px; animation: oceanBreath 10s ease-in-out infinite; transform-origin: 85% 0; }
+.glow::after { content: ""; position: absolute; inset: 0; background: radial-gradient(70% 60% at 10% 10%, color-mix(in srgb, var(--sky) 18%, transparent), transparent 70%); animation: oceanBreath 14s ease-in-out infinite reverse; }
+@keyframes oceanBreath { 0%, 100% { opacity: .65; transform: scale(1); } 40% { opacity: 1; transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .glow, .glow::after { animation: none; } }
+
+/* Bible App-style verse card in the prayer pause */
+.prayer-inner { max-width: 560px; }
+.verse-card { margin: 18px auto 6px; padding: 26px 22px; border-radius: 28px; background: color-mix(in srgb, var(--card) 80%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); text-align: left; }
+.prayer .verse { font: 400 clamp(1.6rem, 6.5vw, 2.4rem)/1.25 var(--f-display); margin: 0; max-width: none; font-style: normal; text-wrap: balance; }
+.prayer .ref { margin-top: 14px; font: 600 .8125rem var(--f-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.prayer .prompt { max-width: 34ch; margin: 18px auto 6px; color: var(--ink-2); }
+.vw { display: inline-block; animation: wordUp .8s var(--spring) both; animation-delay: calc(.4s + var(--k) * 110ms); }
+/* the highlight sweeps across after the last word lands, like the Bible App highlight */
+mark.sweep { color: inherit; background: linear-gradient(transparent 58%, color-mix(in srgb, #FFD84D 70%, transparent) 58% 92%, transparent 92%) no-repeat 0 0 / 0% 100%; animation: sweep 1.4s var(--ease) forwards; animation-delay: calc(.6s + var(--n) * 110ms); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+@keyframes sweep { to { background-size: 100% 100%; } }
+@media (prefers-reduced-motion: reduce) { .vw { animation: none; } mark.sweep { animation: none; background-size: 100% 100%; } }

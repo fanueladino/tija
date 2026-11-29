@@ -43,6 +43,13 @@
     ['But those who hope in the LORD will renew their strength.', 'Isaiah 40:31'],
     ['Thus far the LORD has helped us.', '1 Samuel 7:12']
   ];
+
+  // Bible App (YouVersion) deep links: bible.com universal links open the app when installed. NIV = version 111.
+  const USFM = { 'Psalm': 'PSA', 'Matthew': 'MAT', 'Proverbs': 'PRO', 'Colossians': 'COL', 'Exodus': 'EXO', '1 Peter': '1PE', 'Isaiah': 'ISA', 'Ecclesiastes': 'ECC', 'Mark': 'MRK', 'Lamentations': 'LAM', '1 Samuel': '1SA' };
+  function bibleUrl(ref, chapter) {
+    const m = /^(.+?)\s+(\d+):(\d+(?:-\d+)?)$/.exec(ref); if (!m || !USFM[m[1]]) return 'https://www.bible.com/bible/111';
+    return chapter ? `https://www.bible.com/bible/111/${USFM[m[1]]}.${m[2]}.NIV` : `https://www.bible.com/bible/111/${USFM[m[1]]}.${m[2]}.${m[3]}.NIV`;
+  }
   const BELLS = [
     { id: 'morning', label: 'Morning offering', prompt: 'Offer today’s work before you start it.' },
     { id: 'midday', label: 'Midday pause', prompt: 'Breathe. Hand back what is heavy. Ask for clarity for the afternoon.' },
@@ -282,7 +289,7 @@
   function uid(p = 'j') { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
   window.SelahCore = {
-    DAY, iso, today0, parseDate, daysUntil, fmtDue, fmtTime, HOLIDAYS, VERSES, BELLS, verseFor, EFFORT, CATS, CAT_LABEL,
+    DAY, iso, today0, parseDate, daysUntil, fmtDue, fmtTime, HOLIDAYS, VERSES, BELLS, verseFor, bibleUrl, EFFORT, CATS, CAT_LABEL,
     WORK_STATUS, JOB_STATUS, JOB_LABEL, DEFAULT_SETTINGS, FIRST,
     get state() { return state; }, set state(v) { state = v; }, load, save, blank, items, score, tier, capacity, isRestDay, restReport,
     focusMinutes, parseQuick, greeting, uid, workTitle, internalDue, message, plan, seasons, patterns, easter
