@@ -56,7 +56,7 @@
         const st = S();
         const newOnes = (r.jobs || []).filter(j => j.status === 'new' && !st.seenRequests.includes(j.id));
         st.jobs = mergeJobs(st.jobs, r.jobs || []);
-        if (r.icsToken) localStorage.setItem('selah.icsToken', r.icsToken);
+        if (r.icsToken) localStorage.setItem('selah.icsToken', r.icsToken); if ('aiReady' in r) localStorage.setItem('selah.aiReady', r.aiReady ? '1' : '0');
         st.work = r.work || []; st.events = r.events || [];
         st.lastSync = r.serverTime;
         if (newOnes.length) { notify('New brief' + (newOnes.length > 1 ? 's' : ''), newOnes.map(j => j.title).join(', ')); st.seenRequests.push(...newOnes.map(j => j.id)); }
@@ -155,7 +155,7 @@
               <div class="stat"><b>${week.length}</b><span>THIS WEEK</span></div>
             </div>
             <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center">
-              ${chip('brief-audio', '▶ Briefing')}${chip('overwhelm', 'Breathe')}${late ? chip('shutdown', 'Close the day') : ''}
+              ${API.aiReady() ? chip('ai-plan', '✦ Plan') : ''}${chip('brief-audio', '▶ Briefing')}${chip('overwhelm', 'Breathe')}${late ? chip('shutdown', 'Close the day') : ''}
               ${!checkin.energy && !late ? `<span class="tide-mini" role="group" aria-label="How is your energy?">${[1, 2, 3, 4, 5].map(n => `<button data-energy="${n}" aria-label="Energy ${n} of 5">${['🌑', '🌘', '🌗', '🌖', '🌕'][n - 1]}</button>`).join('')}</span>` : ''}
             </div>
           </section>
@@ -450,6 +450,46 @@
   }
 
   // ---------- sheets ----------
+  // ---------- assistant (Gemini via your backend) ----------
+  const aiCache = {};
+  function aiBriefHtml(j) {
+    const r = aiCache['b:' + j.id];
+    if (!r) return `<button class="ai-chip" data-act="ai-brief" data-id="${esc(j.id)}">✦ Read this brief</button>`;
+    if (r === 'busy') return '<p class="ai-busy">Reading…</p>';
+    return `<p class="ai-sum">${esc(r.summary)}</p>
+      ${r.missing.length ? `<ul class="ai-ask">${r.missing.map(q => `<li>${esc(q)}</li>`).join('')}</ul><button class="chip" data-copy="${esc(r.missing.join('\n'))}">Copy questions</button>` : ''}
+      ${r.risk ? `<p class="ai-risk">${esc(r.risk)}</p>` : ''}
+      ${r.hours && r.hours !== findItem(j.id)?.effort ? `<button class="chip" data-act="ai-hours" data-id="${esc(j.id)}" data-hours="${r.hours}">Use ${r.hours}h</button>` : ''}`;
+  }
+  async function aiBrief(id) {
+    const it = findItem(id), j = it.ref, box = () => $('#aiBrief');
+    aiCache['b:' + id] = 'busy'; if (box()) box().innerHTML = aiBriefHtml(j);
+    const r = await API.ai('brief', { category: j.category, due: j.due, estimateHrs: C.EFFORT[j.category] || 3, brief: j.brief?.answers?.length ? Object.fromEntries(j.brief.answers.slice(0, 40).map(x => [x.q, x.a])) : { summary: j.brief?.summary } }, C.learned()).catch(e => ({ ok: false, error: e.message }));
+    if (!r.ok) { delete aiCache['b:' + id]; toast(r.error); }
+    else aiCache['b:' + id] = r;
+    if (box()) box().innerHTML = aiBriefHtml(j);
+  }
+  async function aiWrite(d) {
+    const j = findItem(d.id).ref, ta = $('#' + d.target), btn = $(`[data-act="ai-write"][data-target="${d.target}"]`);
+    if (btn) { btn.disabled = true; btn.textContent = 'Writing…'; }
+    const link = ($('#dlink')?.value || j.link || '').trim();
+    const r = await API.ai('message', { kind: d.kind, first: (j.contact?.name || '').split(/\s+/)[0], title: j.title, link, date: j.due, sign: S().settings.name }, C.learned()).catch(e => ({ ok: false, error: e.message }));
+    if (btn) { btn.disabled = false; btn.textContent = '✦ Write for me'; }
+    if (!r.ok) return toast(r.error);
+    const before = ta.value; ta.value = r.text; toast('Drafted. Edit anything.', { label: 'Undo', fn: () => { ta.value = before; } });
+  }
+  async function aiPlan() {
+    const pl = C.plan(7), open = C.items().filter(i => !i.done).sort((a, b) => b.score - a.score).slice(0, 20);
+    openSheet('<p class="eyebrow">This week</p><h2>Thinking…</h2><p class="ai-busy">Looking at your work, rest and calendar.</p>', 'aiplan');
+    const r = await API.ai('plan', { today: C.iso(new Date()), items: open.map(i => ({ id: i.id, title: i.title, due: i.due, hours: i.effort, p: i.p, status: i.status })), days: pl.days.map(d => ({ date: C.iso(d.date), rest: d.rest || '', cap: +(d.cap || 0).toFixed(1), load: +(d.load || 0).toFixed(1) })) }, C.learned()).catch(e => ({ ok: false, error: e.message }));
+    if (sheetOpen !== 'aiplan') return;
+    if (!r.ok) { closeSheet(); return toast(r.error); }
+    const f = findItem(r.focus);
+    openSheet(`<p class="eyebrow">This week</p><h2>${esc(r.note || 'Here’s your week.')}</h2>
+      ${f ? `<section class="card one" style="box-shadow:none;margin:14px 0"><p class="eyebrow">Start with</p><h3>${esc(f.title)}</h3><div class="row"><button class="btn btn-ember" data-act="focus-on" data-id="${esc(f.id)}">Focus</button></div></section>` : ''}
+      ${r.moves.filter(m => findItem(m.id)).map(m => `<button class="row-item" data-open="${esc(m.id)}"><span class="prio">✦</span><span><span class="t">${esc(findItem(m.id).title)}</span><span class="m">${esc(m.say)}</span></span><span></span></button>`).join('')}`, 'aiplan');
+  }
+
   function openSheet(html, id) {
     closeSheet(true); sheetOpen = id || true;
     const wrap = document.createElement('div'); wrap.id = 'sheetWrap';
@@ -500,6 +540,7 @@
         ? `<div class="actions"><button class="btn btn-ember" data-act="accept" data-id="${esc(id)}">Accept</button><button class="btn" data-act="decline" data-id="${esc(id)}">Decline</button></div>`
         : `<div class="actions"><button class="btn btn-ember" data-act="deliver" data-id="${esc(id)}">${client ? 'Done & deliver' : 'Mark done'}</button><button class="btn" data-act="focus-on" data-id="${esc(id)}">Focus</button></div>`}
       ${c.email || c.whatsapp ? `<div class="contact-row">${c.email ? `<a class="chip" target="_blank" rel="noopener" href="${mailHref(c.email, j.title, '')}">${isWork(c.email) ? 'Outlook' : 'Email'}</a>` : ''}${c.whatsapp ? `<a class="chip" href="sms:+${digits(c.whatsapp)}">SMS</a><a class="chip" target="_blank" rel="noopener" href="https://wa.me/${digits(c.whatsapp)}">WhatsApp</a>` : ''}</div>` : ''}
+      ${client && b && API.aiReady() ? `<div class="ai-box" id="aiBrief">${aiBriefHtml(j)}</div>` : ''}
       ${b && b.summary ? `<details class="disclose"><summary>Brief <span class="muted">${b.completeness || 0}%</span></summary><div class="brief-md">${esc(b.summary)}</div><button class="chip" data-copy="${esc(b.summary)}" style="margin-top:8px;border:1px solid var(--line)">Copy</button></details>` : ''}
       <details class="disclose"><summary>Details</summary>
         <dl class="kv">
@@ -542,7 +583,7 @@
     const msg = C.message(accept ? 'accept' : 'decline', j);
     openSheet(`<p class="eyebrow">${accept ? 'Accept' : 'Decline'}</p><h2>${accept ? 'Say yes well' : 'Say no kindly'}</h2>
       ${accept && !fits ? `<p style="color:var(--rose-ink);font-size:0.875rem;margin:0">Heads up: your next two weeks already have work at risk. Accepting adds load.</p>` : ''}
-      <div class="field"><label for="rmsg">Message</label><textarea id="rmsg" class="input" style="min-height:150px">${esc(msg)}</textarea></div>
+      <div class="field"><label for="rmsg" class="label-row">Message${API.aiReady() ? `<button class="ai-chip" data-act="ai-write" data-target="rmsg" data-kind="${accept ? 'accept' : 'decline'}" data-id="${esc(id)}">✦ Write for me</button>` : ''}</label><textarea id="rmsg" class="input" style="min-height:150px">${esc(msg)}</textarea></div>
       <div class="actions">${j.contact?.whatsapp ? `<button class="btn btn-ember" data-act="reply-send" data-how="sms" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">SMS</button><button class="btn" data-act="reply-send" data-how="wa" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">WhatsApp</button>` : ''}${j.contact?.email ? `<button class="btn" data-act="reply-send" data-how="mail" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">Email</button>` : ''}<button class="btn" data-act="reply-send" data-how="copy" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">Copy</button></div>`, 'reply');
   }
   function openDeliver(id) {
@@ -552,7 +593,7 @@
     openSheet(`
       <h2>Deliver</h2>
       <div class="field"><label for="dlink">Files link</label><input id="dlink" class="input" type="url" inputmode="url" placeholder="https://www.dropbox.com/…" value="${esc(j.link || '')}" autofocus></div>
-      <div class="field"><label for="dmsg">Message</label><textarea id="dmsg" class="input" style="min-height:170px">${esc(C.message('deliver', j))}</textarea></div>
+      <div class="field"><label for="dmsg" class="label-row">Message${API.aiReady() ? `<button class="ai-chip" data-act="ai-write" data-target="dmsg" data-kind="deliver" data-id="${esc(id)}">✦ Write for me</button>` : ''}</label><textarea id="dmsg" class="input" style="min-height:170px">${esc(C.message('deliver', j))}</textarea></div>
       <div class="actions"><button class="btn btn-ember" data-act="deliver-go" data-id="${esc(id)}">Mark done & send</button></div>
       <p class="muted" style="font-size:0.8125rem;margin-top:10px">${j.contact?.email && isWork(j.contact.email) ? 'Opens your work Outlook, then SMS/WhatsApp.' : j.contact?.email && !API.isDemo() ? 'Emails from Gmail, then SMS/WhatsApp.' : 'Then SMS/WhatsApp.'}</p>`, 'deliver');
     const l = $('#dlink'), m = $('#dmsg');
@@ -561,7 +602,7 @@
 
   // Done → email goes out automatically (backend), then one tap each for SMS and WhatsApp from the owner's phone
   async function doDeliver(id) {
-    const it = findItem(id), j = it.ref, link = $('#dlink').value.trim(), msg = $('#dmsg').value.replace('{link}', link);
+    const it = findItem(id), j = it.ref, link = $('#dlink').value.trim(), msg = $('#dmsg').value.replace('{link}', link); C.rememberVoice(msg);
     if (!link) { toast('Paste the link first'); $('#dlink').focus(); return; }
     if (!/^https?:\/\//i.test(link)) { toast('That link should start with https://'); return; }
     try {
@@ -880,6 +921,10 @@
       case 'sync': sync(); break;
       case 'pray': closeSheet(); openPrayer(); break;
       case 'brief-audio': speakBriefing(); break;
+      case 'ai-brief': aiBrief(d.id); break;
+      case 'ai-hours': { const j = findItem(d.id).ref; j.effortHrs = +d.hours; pushJob(j); toast('Effort set to ' + d.hours + 'h'); render(); break; }
+      case 'ai-write': aiWrite(d); break;
+      case 'ai-plan': aiPlan(); break;
       case 'sound-next': { const order = ['off', 'brown', 'rain', 'hum']; setSound(order[(order.indexOf(timer.sound || 'off') + 1) % order.length]); render(); break; }
       case 'welcome-done': { const st = S().settings; st.name = $('#wname').value.trim(); st.restDay = +$('#wrest').value; st.focusHours = Math.min(12, Math.max(1, +$('#wfocus').value || 5)); st.onboarded = true; C.save(); closeSheet(); lastView = null; render(); break; }
       case 'install': installPrompt?.prompt(); installPrompt = null; break;
@@ -899,7 +944,7 @@
       case 'accept': openReply(d.id, true); break;
       case 'decline': openReply(d.id, false); break;
       case 'reply-send': {
-        const j = findItem(d.id).ref, msg = $('#rmsg').value;
+        const j = findItem(d.id).ref, msg = $('#rmsg').value; C.rememberVoice(msg);
         if (d.how === 'sms') location.href = smsHref(j.contact.whatsapp, msg);
         if (d.how === 'wa') window.open(`https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
         if (d.how === 'mail') window.open(mailHref(j.contact.email, j.title, msg), '_blank', 'noopener');

@@ -72,7 +72,7 @@
 
   // ---------- state ----------
   const KEY = 'selah.state.v1';
-  const blank = () => ({ jobs: [], work: [], events: [], settings: { ...DEFAULT_SETTINGS }, journal: [], focusLog: [], checkins: {}, bellsDone: {}, lastSync: null, seenRequests: [] });
+  const blank = () => ({ jobs: [], work: [], events: [], settings: { ...DEFAULT_SETTINGS }, journal: [], focusLog: [], voice: [], checkins: {}, bellsDone: {}, lastSync: null, seenRequests: [] });
   let state = blank();
   function load() {
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) state = { ...blank(), ...s, settings: { ...DEFAULT_SETTINGS, ...s.settings, bells: { ...DEFAULT_SETTINGS.bells, ...(s.settings || {}).bells } } }; } catch {}
@@ -97,10 +97,10 @@
 
   // Everything that needs doing, as one shape
   function items() {
-    const out = [];
+    const out = [], pace = learnedPace();
     for (const j of state.jobs) {
       if (j.status === 'archived') continue;
-      out.push({ kind: 'job', id: j.id, source: j.source || 'client', title: j.title, who: j.client || (j.contact && j.contact.name) || '', cat: j.category || 'other', due: j.due, urgency: j.urgency || 'standard', status: j.status, done: j.status === 'delivered', effort: j.effortHrs || EFFORT[j.category] || 3, ref: j });
+      out.push({ kind: 'job', id: j.id, source: j.source || 'client', title: j.title, who: j.client || (j.contact && j.contact.name) || '', cat: j.category || 'other', due: j.due, urgency: j.urgency || 'standard', status: j.status, done: j.status === 'delivered', effort: j.effortHrs || Math.round((EFFORT[j.category] || 3) * ((pace[j.category || 'other'] || {}).ratio || 1) * 2) / 2, ref: j });
     }
     for (const w of state.work) {
       out.push({ kind: 'work', id: w.id, source: 'work', title: workTitle(w), who: w.contentType || 'YouVersion', cat: 'youversion', due: w.date, urgency: 'standard', status: w.status || 'Not Started', done: w.status === 'Published' || w.status === 'Approved', effort: workEffort(w), ref: w });
@@ -205,9 +205,25 @@
     return out.sort((a, b) => a.days - b.days);
   }
 
+  // ---------- learning: your real pace per kind of job, from focus time logged on delivered jobs ----------
+  function learnedPace() {
+    const by = {};
+    for (const j of state.jobs) {
+      if (j.status !== 'delivered' || j.effortHrs) continue;
+      const act = loggedHours(j.id); if (act < 0.25) continue;
+      (by[j.category || 'other'] ||= []).push(act / (EFFORT[j.category] || 3));
+    }
+    const pace = {};
+    for (const [c, r] of Object.entries(by)) if (r.length >= 2) { const s = [...r].sort((a, b) => a - b); pace[c] = { ratio: Math.min(2.5, Math.max(0.4, s[Math.floor(s.length / 2)])), n: r.length }; }
+    return pace;
+  }
+  // Messages you actually sent, so drafts sound like you.
+  function rememberVoice(text) { if (!text || text.length < 20) return; (state.voice ||= []).push(text.slice(0, 600)); state.voice = state.voice.slice(-8); save(); }
+  function learned() { return { pace: learnedPace(), focus: patterns(), voice: (state.voice || []).slice(-4) }; }
+
   // ---------- patterns: when do you focus best? ----------
   function patterns() {
-    const byHour = Array(24).fill(0); for (const f of state.focusLog) { const end = new Date(f.at); const h = new Date(end.getTime() - f.min * 3e4).getHours(); byHour[h] += f.min; }
+    const byHour = Array(24).fill(0); for (const f of state.focusLog) { const end = new Date(f.at); const h = new Date(end.getTime() - f.min * 6e4).getHours(); byHour[h] += f.min; }
     const total = byHour.reduce((a, b) => a + b, 0); if (total < 180) return null;
     let best = 0, bh = 9; for (let h = 5; h < 22; h++) { const w = byHour[h] + byHour[h + 1]; if (w > best) { best = w; bh = h; } }
     return { bestStart: bh, bestEnd: bh + 2, share: Math.round(best / total * 100) };
@@ -289,6 +305,7 @@
   function uid(p = 'j') { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
   window.SelahCore = {
+    learned, learnedPace, rememberVoice,
     DAY, iso, today0, parseDate, daysUntil, fmtDue, fmtTime, HOLIDAYS, VERSES, BELLS, verseFor, bibleUrl, EFFORT, CATS, CAT_LABEL,
     WORK_STATUS, JOB_STATUS, JOB_LABEL, DEFAULT_SETTINGS, FIRST,
     get state() { return state; }, set state(v) { state = v; }, load, save, blank, items, score, tier, capacity, isRestDay, restReport,

@@ -96,6 +96,11 @@
       }
       return post('setWorkStatus', { token: Selah.token(), workId, status, link });
     },
+    aiReady: () => !Selah.isDemo() && localStorage.getItem('selah.aiReady') === '1',
+    async ai(task, input, learned) {
+      if (!Selah.aiReady()) return { ok: false, error: 'Connect Google and add a Gemini key to use the assistant.' };
+      return post('ai', { token: Selah.token(), task, input, learned });
+    },
     icsUrl() { const t = localStorage.getItem('selah.icsToken'); return Selah.isDemo() || !t ? '' : apiUrl() + '?action=ics&token=' + encodeURIComponent(t); },
     _demo: demo
   };
