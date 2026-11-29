@@ -1173,7 +1173,7 @@
       case 'ask': openAsk(); break;
       case 'ask-go': askTija(); break;
       case 'gmail-add': N()?.addGmail(); break;
-      case 'connect-save': API.setApiUrl($('#curl').value.trim()); API.setToken($('#ctok').value.trim()); closeSheet(); render(); sync(); break;
+      case 'connect-save': API.setApiUrl($('#curl').value.trim()); API.setToken($('#ctok').value.trim()); if (!API.isDemo()) { C.clearSamples(); S().settings.samplesCleared = true; C.save(); } closeSheet(); render(); sync(); break;   // real data replaces the samples
       case 'connect-clear': API.setApiUrl(''); API.setToken(''); closeSheet(); render(); break;
       case 'focus-on': timer.taskId = d.id; if (sheetOpen === 'overwhelm' && timer.phase === 'idle') timer.mode = 'sprint'; view = 'focus'; closeSheet(); render(); break;
       case 'timer-toggle': await toggleTimer(); render(); break;
