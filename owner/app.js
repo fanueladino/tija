@@ -459,9 +459,34 @@
         <button class="btn" data-act="focus-on" data-id="${esc(id)}">Focus</button>
         ${j.source !== 'personal' ? `<button class="btn" data-act="revision" data-id="${esc(id)}">+ Revision round</button>` : ''}
         ${b && b.summary ? `<button class="btn" data-copy="${esc(b.summary)}">Copy brief</button>` : ''}
+        ${j.source !== 'personal' && j.category !== 'youversion' ? `<button class="btn" data-act="quote" data-id="${esc(id)}">Quote</button>` : ''}
+        <a class="btn" target="_blank" rel="noopener" href="https://www.pinterest.com/search/pins/?q=${encodeURIComponent(moodQuery(j))}">Moodboard</a>
       </div>`, id);
   }
 
+  function moodQuery(j) {
+    const a = (j.brief?.answers || []).filter(x => /tone|feel|personality|style|words|mood/i.test(x.key + ' ' + x.q)).map(x => x.a).join(' ');
+    return `${C.CAT_LABEL[j.category] || ''} design ${a || j.title}`.replace(/\s+/g, ' ').slice(0, 90);
+  }
+  function openQuote(id) {
+    const j = findItem(id).ref, st = S().settings, base = st.rates[j.category] ?? st.rates.other;
+    const mult = { rush: 1 + (+(S().settings.rushPct ?? 50)) / 100, soon: 1.2, standard: 1, flexible: .95 }[j.urgency] || 1;
+    openSheet(`<p class="eyebrow">Quote</p><h2>${esc(j.title)}</h2>
+      <div class="field"><label for="qbase">Base (${st.currency})</label><input id="qbase" class="input" type="number" min="0" step="500" value="${base}"></div>
+      <div class="field"><label for="qmult">Urgency multiplier</label><input id="qmult" class="input" type="number" min="0.5" max="3" step="0.05" value="${mult}"></div>
+      <div class="field"><label for="qrev">Revision rounds included</label><input id="qrev" class="input" type="number" min="0" max="6" value="${j.revisionLimit || st.revisionLimit}"></div>
+      <p class="display" style="font-size:36px;margin:8px 0" id="qtotal"></p>
+      <div class="field"><label for="qmsg">Message</label><textarea id="qmsg" class="input" style="min-height:150px"></textarea></div>
+      <div class="actions">${j.contact?.whatsapp ? `<button class="btn btn-ember" data-act="quote-wa" data-id="${esc(id)}">WhatsApp</button>` : ''}<button class="btn" data-copy-from="qmsg">Copy</button></div>
+      <p class="muted" style="font-size:12px">Starting points only — change the base for each job.</p>`, 'quote');
+    const upd = () => {
+      const total = Math.round(+$('#qbase').value * +$('#qmult').value / 100) * 100, rev = +$('#qrev').value, dep = Math.round(total * st.depositPct / 100);
+      $('#qtotal').textContent = `${st.currency} ${total.toLocaleString()}`;
+      $('#qmsg').value = `Hi ${first(j)}, thank you for the brief for ${j.title}.\n\nQuote: ${st.currency} ${total.toLocaleString()}\nIncludes: ${rev} revision round${rev === 1 ? '' : 's'} and final files.\nDelivery: ${C.parseDate(j.due)?.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) || 'as agreed'}${j.urgency === 'rush' ? ' (rush timeline)' : ''}.\n\nA ${st.depositPct}% deposit (${st.currency} ${dep.toLocaleString()}) confirms your slot. Shall I go ahead?`;
+      j.quote = total; j.revisionLimit = rev; C.save();
+    };
+    ['qbase', 'qmult', 'qrev'].forEach(x => $('#' + x).addEventListener('input', upd)); upd();
+  }
   function openDeliver(id) {
     const it = findItem(id), j = it.ref;
     if (j.source === 'personal') { setJobStatus(j, 'delivered'); closeSheet(); celebrate(j.title); return; }
@@ -755,6 +780,8 @@
       case 'timer-toggle': toggleTimer(); break;
       case 'timer-stop': stopTimer(); break;
       case 'deliver': openDeliver(d.id); break;
+      case 'quote': openQuote(d.id); break;
+      case 'quote-wa': { const j = findItem(d.id).ref; window.open(`https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent($('#qmsg').value)}`, '_blank', 'noopener'); API.upsertJob(j).catch(() => {}); break; }
       case 'send-email': doDeliver(d.id, 'email'); break;
       case 'send-wa': doDeliver(d.id, 'wa'); break;
       case 'send-copy': doDeliver(d.id, 'copy'); break;

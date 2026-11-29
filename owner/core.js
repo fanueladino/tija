@@ -58,6 +58,7 @@
   const DEFAULT_SETTINGS = {
     name: '', focusHours: 6, restDay: 0 /* Sunday */, workStart: '08:30', workEnd: '17:30', bufferDays: 1,
     bells: { morning: '06:30', midday: '12:30', evening: '21:00' }, bellsOn: true, notify: false,
+    rates: { logo: 35000, business: 15000, church: 4000, youversion: 0, event: 6000, social: 3000, print: 5000, video: 12000, other: 5000 }, currency: 'KES', depositPct: 50,
     pinHash: '', lockAfterMin: 5, theme: 'auto', revisionLimit: 2,
     deliverTemplate: 'Hi {first}, your {title} is ready 🎉\n\nHere’s the link: {link}\n\nHave a look and let me know if you’d like any changes. Thank you for trusting me with it.\n\n— {me}'
   };
