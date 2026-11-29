@@ -260,7 +260,7 @@
     },
 
     more() {
-      const st = S(), base = location.href.replace(/[^/]*$/, '');
+      const st = S(), base = publicBase();
       const links = [['church', 'Church'], ['youversion', 'YouVersion'], ['logo', 'Logo'], ['business', 'Business'], ['event', 'Event'], ['social', 'Social'], ['print', 'Print'], ['video', 'Video'], ['', 'Any']];
       return `
         <div class="section-h" style="margin-top:0"><h2 style="font-size:2.5rem">Studio</h2></div>
@@ -268,8 +268,8 @@
           <div class="grid">
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Brief links</p></div>
-              <div class="links-grid">${links.map(([k, l]) => `<button class="link-pill" data-share="${base}brief.html${k ? '?type=' + k : ''}" data-label="${l}">${l}<span aria-hidden="true">↗</span></button>`).join('')}</div>
-              <div class="pad" style="padding-top:0"><button class="btn" style="width:100%" data-act="org-link">+ For a specific client</button></div>
+              ${!base ? '<p class="muted" style="font-size:.875rem;margin:8px 0 0">Ready once Selah is online.</p>' : `<div class="links-grid">${links.map(([k, l]) => `<button class="link-pill" data-share="${base}brief.html${k ? '?type=' + k : ''}" data-label="${l}">${l}<span aria-hidden="true">↗</span></button>`).join('')}</div>
+              <div class="pad" style="padding-top:0"><button class="btn" style="width:100%" data-act="org-link">+ For a specific client</button></div>`}
             </section>
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Connections</p></div>
@@ -489,6 +489,16 @@
       ${f ? `<section class="card one" style="box-shadow:none;margin:14px 0"><p class="eyebrow">Start with</p><h3>${esc(f.title)}</h3><div class="row"><button class="btn btn-ember" data-act="focus-on" data-id="${esc(f.id)}">Focus</button></div></section>` : ''}
       ${r.moves.filter(m => findItem(m.id)).map(m => `<button class="row-item" data-open="${esc(m.id)}"><span class="prio">✦</span><span><span class="t">${esc(findItem(m.id).title)}</span><span class="m">${esc(m.say)}</span></span><span></span></button>`).join('')}`, 'aiplan');
   }
+
+  // Client links must be the public web address; inside the phone app location is a private local origin.
+  function publicBase() { const p = (window.SELAH_CONFIG || {}).PUBLIC_URL; return p ? p.replace(/\/?$/, '/') : location.host === 'appassets.androidplatform.net' ? '' : location.href.replace(/[^/]*$/, ''); }
+  // Android back button: close a sheet, then go back to Today, then leave the app.
+  window.selahBack = () => {
+    if ($('.prayer')) { $('.prayer').remove(); return true; }
+    if (sheetOpen) { closeSheet(); return true; }
+    if (view !== 'today') { go('today'); return true; }
+    return false;
+  };
 
   function openSheet(html, id) {
     closeSheet(true); sheetOpen = id || true;
@@ -966,7 +976,7 @@
           <div class="actions"><button class="btn btn-ember" data-act="org-share">Share link</button></div>`, 'orglink'); break;
       case 'org-share': {
         const org = $('#olorg').value.trim(), type = $('#oltype').value; if (!org) { $('#olorg').focus(); toast('Add their name first'); break; }
-        share(`${location.href.replace(/[^/]*$/, '')}brief.html?${type ? 'type=' + type + '&' : ''}org=${encodeURIComponent(org)}&c=${encodeURIComponent(org.toLowerCase().replace(/\W+/g, '-').slice(0, 64))}`, org); closeSheet(); break;
+        share(`${publicBase()}brief.html?${type ? 'type=' + type + '&' : ''}org=${encodeURIComponent(org)}&c=${encodeURIComponent(org.toLowerCase().replace(/\W+/g, '-').slice(0, 64))}`, org); closeSheet(); break;
       }
       case 'export': { const blob = new Blob([JSON.stringify(S(), null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `selah-export-${C.iso(new Date())}.json`; a.click(); break; }
       case 'wipe': openSheet(`<p class="eyebrow">Delete data</p><h2>Delete everything on this device?</h2><p class="muted">Jobs, notes, focus history, reflections and your PIN are removed from this device. This can’t be undone. Your Google sheets and emails are not touched.</p>
