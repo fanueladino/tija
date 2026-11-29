@@ -1,6 +1,9 @@
 /* Selah design tokens — shared by owner app, brief and tracker.
-   Calm, editorial, warm luminous colour. Fonts: Instrument Serif (display) + Schibsted Grotesk (UI) + IBM Plex Mono (figures). */
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Schibsted+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+   Calm, editorial, warm luminous colour. The owner's type system:
+   Geist Serif (display) + Plus Jakarta Sans (UI) + the Geist family (Geist, Geist Mono for figures). */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap');
+/* Geist Serif is not on Google Fonts; self-hosted under the SIL Open Font License (fonts/OFL.txt). */
+@font-face { font-family: 'Geist Serif'; src: url('../fonts/GeistSerif-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
 
 :root {
   --bg: #F6F1E8;
@@ -21,9 +24,10 @@
   --glow: radial-gradient(120% 90% at 85% 0%, rgba(255,107,44,.28), rgba(245,184,61,.16) 40%, transparent 70%);
   --shadow: 0 1px 0 rgba(28,24,20,.04), 0 8px 30px -12px rgba(28,24,20,.18);
   --r-s: 10px; --r-m: 16px; --r-l: 24px; --r-xl: 32px;
-  --f-display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
-  --f-ui: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
-  --f-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --f-display: 'Geist Serif', 'Iowan Old Style', Georgia, serif;
+  --f-ui: 'Plus Jakarta Sans', 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --f-alt: 'Geist', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
+  --f-mono: 'Geist Mono', ui-monospace, monospace;
   --ease: cubic-bezier(.2,.8,.2,1);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
@@ -55,7 +59,7 @@ body {
   font: 400 16px/1.5 var(--f-ui); -webkit-font-smoothing: antialiased;
   text-wrap: pretty;
 }
-h1, h2, h3, .display { font-family: var(--f-display); font-weight: 400; letter-spacing: -.01em; line-height: 1.05; text-wrap: balance; margin: 0; }
+h1, h2, h3, .display { font-family: var(--f-display); font-weight: 400; letter-spacing: -.02em; line-height: 1.05; text-wrap: balance; margin: 0; }
 .mono, .num { font-family: var(--f-mono); font-feature-settings: "tnum"; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
