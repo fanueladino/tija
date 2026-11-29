@@ -97,6 +97,8 @@
       }
       return post('setWorkStatus', { token: Selah.token(), workId, status, link });
     },
+    // Device sync for everything that isn't a job (see SelahCore.syncPayload). op = 'get' | 'put'.
+    state(op, data) { return Selah.isDemo() ? Promise.resolve({ ok: true }) : post('state', { token: Selah.token(), op, state: data }); },
     aiReady: () => !Selah.isDemo() && localStorage.getItem('selah.aiReady') === '1',
     async ai(task, input, learned) {
       if (!Selah.aiReady()) return { ok: false, error: 'Connect Google and add a Gemini key to use the assistant.' };

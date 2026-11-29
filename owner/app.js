@@ -5,7 +5,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const S = () => C.state;
   const I = {
-    mark: '<svg viewBox="0 0 256 256" fill="currentColor"><path class="c1" d="M40 40h84v24H64v60H40z"/><path class="c2" d="M216 216h-84v-24h60v-60h24z"/><rect class="sq" x="100" y="100" width="56" height="56" rx="10"/></svg>',
+    mark: '<svg viewBox="0 0 256 256" class="layers"><path class="p0" d="M128 122L212 164L128 206L44 164Z" fill="currentColor" stroke="currentColor" stroke-width="12" stroke-linejoin="round"/><g class="p1"><path d="M128 86L212 128L128 170L44 128Z" fill="var(--bg)" stroke="var(--bg)" stroke-width="40" stroke-linejoin="round"/><path d="M128 86L212 128L128 170L44 128Z" fill="currentColor" stroke="currentColor" stroke-width="12" stroke-linejoin="round"/></g><g class="p2"><path d="M128 50L212 92L128 134L44 92Z" fill="var(--bg)" stroke="var(--bg)" stroke-width="40" stroke-linejoin="round"/><path d="M128 50L212 92L128 134L44 92Z" fill="currentColor" stroke="currentColor" stroke-width="12" stroke-linejoin="round"/></g></svg>',
     today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
     work: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 13h5M8 16h8"/></svg>',
     focus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>',
@@ -35,7 +35,8 @@
     if (location.hash === '#focus') view = 'focus';
     render();
     nativeConfigure();
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'more' && window.SelahNative) render(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && window.SelahNative) { phoneRefresh(); if (view === 'more' || view === 'today') render(); } });
+    phoneRefresh();
     if (location.hash === '#add') openQuickAdd();
     if (!S().settings.onboarded) welcome();
     if (S().settings.pinHash) lock();
@@ -64,8 +65,9 @@
         st.lastSync = r.serverTime;
         if (newOnes.length) { notify('New brief' + (newOnes.length > 1 ? 's' : ''), newOnes.map(j => j.title).join(', ')); st.seenRequests.push(...newOnes.map(j => j.id)); }
         C.save();
+        await syncDevices();
       } else { const st = S(); const loc = r.jobs; if (loc.length) { const known = new Set(st.jobs.map(j => j.id)); for (const j of loc) if (!known.has(j.id)) st.jobs.push(j); C.save(); } }
-      syncState = 'ok'; if (!quiet) toast('Up to date');
+      phoneRefresh(); syncState = 'ok'; if (!quiet) toast('Up to date');
       render();
     } catch (e) { syncState = 'err'; paintSync(); if (!quiet) toast(e.message); }
   }
@@ -102,8 +104,8 @@
       <main id="main" class="view">${VIEWS[view]()}</main>
       <nav class="nav" aria-label="Sections">
         ${navBtn('today', 'Today')}${navBtn('work', 'Work')}${navBtn('focus', 'Focus')}${navBtn('rhythm', 'Rhythm')}${navBtn('more', 'Studio')}
+        ${view !== 'focus' ? `<button class="fab" data-act="quick" aria-label="Quick add (Ctrl K)">${I.plus}</button>` : ''}
       </nav>
-      ${view !== 'focus' ? `<button class="fab" data-act="quick" aria-label="Quick add (Ctrl K)">${I.plus}</button>` : ''}
       <div class="toasts" aria-live="polite"></div>
       <div class="compact-bar" aria-hidden="true">${{ today: 'Today', work: 'Work', focus: 'Focus', rhythm: 'Rhythm', more: 'Studio' }[view]}</div>`;
     paintSync();
@@ -172,6 +174,7 @@
         </div>
         <div class="grid">
           <section class="card"><div class="timeline">${todayTimeline()}</div></section>
+          ${dayReview()}
           ${weeklyCard()}
         </div>
       </div>`;
@@ -274,9 +277,10 @@
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Connections</p></div>
               <div class="set-group">
-                <div class="set-row"><div class="l"><b>Google</b></div><button class="btn" data-act="connect">${API.isDemo() ? 'Connect' : 'Edit'}</button></div>
-                <div class="set-row"><div class="l"><b>Calendar feed</b></div><button class="btn" data-act="ics" ${API.isDemo() ? 'disabled' : ''}>Copy</button></div>
-                <div class="set-row"><div class="l"><b>Notifications</b></div><button class="switch" role="switch" aria-checked="${st.settings.notify}" data-toggle="notify" aria-label="Notifications"></button></div>
+                <div class="set-row"><div class="l"><b>Sync</b><small>${API.isDemo() ? 'Off. Each device keeps its own copy.' : 'On. Your phone and Mac show the same thing.'}</small></div><button class="btn" data-act="connect">${API.isDemo() ? 'Set up' : 'Change'}</button></div>
+                ${N() ? phoneRows() : ''}
+                <div class="set-row"><div class="l"><b>Deadlines in your calendar app</b><small>Shows Tija deadlines in Google or Apple Calendar</small></div><button class="btn" data-act="ics" ${API.isDemo() ? 'disabled' : ''}>Copy link</button></div>
+                <div class="set-row"><div class="l"><b>Notifications</b><small>Clashes, deadlines, bookings, morning and evening</small></div><button class="switch" role="switch" aria-checked="${st.settings.notify}" data-toggle="notify" aria-label="Notifications"></button></div>
               </div>
             </section>
           </div>
@@ -338,7 +342,7 @@
   }
   function todayBlocks() {
     const st = S(), now = new Date(), k = C.iso(now), list = [];
-    for (const e of st.events) if (!e.allDay && C.iso(new Date(e.start)) === k) list.push({ t: new Date(e.start), end: new Date(e.end), title: e.title, sub: '', kind: e.kind });
+    for (const e of C.allEvents()) if (!e.allDay && C.iso(new Date(e.start)) === k) list.push({ t: new Date(e.start), end: new Date(e.end), title: e.title, sub: '', kind: e.kind });
     if (st.settings.bellsOn) for (const b of C.BELLS) { const [h, m] = st.settings.bells[b.id].split(':'); const t = new Date(); t.setHours(+h, +m, 0, 0); list.push({ t, end: new Date(t.getTime() + 5 * 6e4), title: b.label, sub: '', kind: 'prayer' }); }
     for (const f of st.focusLog.filter(f => f.at.slice(0, 10) === k)) list.push({ t: new Date(new Date(f.at).getTime() - f.min * 6e4), end: new Date(f.at), title: `Focused ${f.min} min`, sub: f.title || '', kind: 'work' });
     return list.sort((a, b) => a.t - b.t);
@@ -367,6 +371,44 @@
   function ring(it) {
     const done = S().focusLog.filter(f => f.id === it.id).reduce((a, f) => a + f.min, 0) / 60, p = it.effort ? Math.min(1, done / it.effort) : 0;
     return `<svg class="ring" viewBox="0 0 64 64" role="img" aria-label="${Math.round(p * 100)}% of the estimated time focused" style="--p:${p.toFixed(3)}"><circle class="trk" cx="32" cy="32" r="26"/><circle class="val" cx="32" cy="32" r="26"/></svg>`;
+  }
+  // ---------- day review: what you finished, one tip when it helps, one line of old wisdom ----------
+  // Quotes are word for word from public-domain translations on Project Gutenberg (free to read in full).
+  const BOOKS = { war: ['Sun Tzu', 'The Art of War', 'https://www.gutenberg.org/ebooks/132'], med: ['Marcus Aurelius', 'Meditations', 'https://www.gutenberg.org/ebooks/2680'], ench: ['Epictetus', 'The Enchiridion', 'https://www.gutenberg.org/ebooks/45109'] };
+  const WISDOM = [
+    ['plan', 'war', 'Ponder and deliberate before you make a move.'],
+    ['overfull', 'war', 'He will win who knows when to fight and when not to fight.'],
+    ['buffer', 'war', 'The good fighters of old first put themselves beyond the possibility of defeat, and then waited for an opportunity of defeating the enemy.'],
+    ['prep', 'war', '…the victorious strategist only seeks battle after the victory has been won…'],
+    ['clash', 'war', 'Water shapes its course according to the nature of the ground over which it flows…'],
+    ['any', 'war', 'If you know the enemy and know yourself, you need not fear the result of a hundred battles.'],
+    ['any', 'med', '…our life is short; we must endeavour to gain the present time with best discretion and justice.'],
+    ['rest', 'med', '…it is in thy power to retire into thyself, and to be at rest, and free from all businesses.'],
+    ['stress', 'ench', 'Men are disturbed not by things, but by the views which they take of things.'],
+    ['start', 'ench', 'Begin therefore with little things.']
+  ];
+  function dayReview() {
+    const now = new Date(); if (now.getHours() < 15) return '';
+    const k = C.iso(now), st = S();
+    const delivered = st.jobs.filter(j => (j.deliveredAt || '').slice(0, 10) === k).length, mins = C.focusMinutes(k);
+    const open = C.items().filter(i => !i.done), late = open.filter(i => C.daysUntil(i.due) < 0).length;
+    const cap = C.capacity(7), pct = cap.reduce((a, c) => a + c.load, 0) / Math.max(1, cap.reduce((a, c) => a + c.cap, 0));
+    const tmr = C.iso(new Date(now.getTime() + C.DAY)), clash = C.clashes(2).find(c => c.day === tmr);
+    const wins = [delivered && `You delivered ${delivered} piece${delivered > 1 ? 's' : ''}.`, mins >= 10 && `${mins} minutes of deep focus.`].filter(Boolean);
+    const affirm = wins.length ? wins.join(' ') : st.checkins[k] ? 'You showed up and checked in. That counts.' : 'Rest counts too. Tomorrow is a new start.';
+    const tip = late ? ['plan', 'Something slipped. A short, kind note to the client tonight keeps their trust.']
+      : clash ? ['clash', `Tomorrow: ${clash.text}. Choose one now, while it is calm.`]
+      : pct > 1 ? ['overfull', 'Your week is over capacity. Move or decline one thing tonight.']
+      : mins < 45 && open.length ? ['prep', 'Protect one 52-minute focus block first thing tomorrow, before messages.']
+      : !wins.length ? ['start', 'Pick the smallest next step for tomorrow and write it down.'] : null;
+    const pool = WISDOM.filter(w => w[0] === (tip ? tip[0] : 'any')), all = pool.length ? pool : WISDOM.filter(w => w[0] === 'any');
+    const [, bk, text] = all[(now.getDate() + now.getMonth()) % all.length], [who, book, url] = BOOKS[bk];
+    return `<section class="card review" aria-label="Day review">
+      <p class="eyebrow">Today, done</p>
+      <h3>${esc(affirm)}</h3>
+      ${tip ? `<p class="tip">${esc(tip[1])}</p>` : ''}
+      <figure class="wisdom"><blockquote>${esc(text)}</blockquote><figcaption>${esc(who)} · <a href="${url}" target="_blank" rel="noopener">${esc(book)} ↗</a></figcaption></figure>
+    </section>`;
   }
   function capInsight(cap) {
     const over = cap.filter(c => !c.rest && c.ratio > 1);
@@ -445,7 +487,7 @@
     if (!('speechSynthesis' in window)) { toast('Speech isn’t available here'); return; }
     if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
     const its = C.items().filter(i => !i.done).sort((a, b) => b.score - a.score), over = its.filter(i => C.daysUntil(i.due) < 0), today = its.filter(i => C.daysUntil(i.due) === 0);
-    const plan = C.plan(1).days[0], ev = S().events.filter(e => !e.allDay && C.iso(new Date(e.start)) === C.iso(new Date()) && new Date(e.start) > new Date());
+    const plan = C.plan(1).days[0], ev = C.allEvents().filter(e => !e.allDay && C.iso(new Date(e.start)) === C.iso(new Date()) && new Date(e.start) > new Date());
     const [v, ref] = C.verseFor(C.iso(new Date()));
     const parts = [`${C.greeting()}${S().settings.name ? ', ' + S().settings.name : ''}.`, v + ' ' + ref.replace(':', ', verse ') + '.',
       C.isRestDay(C.today0()) ? 'Today is a rest day. Nothing on your list is more important than that.' : '',
@@ -540,6 +582,42 @@
     if (view !== 'today') { go('today'); return true; }
     return false;
   };
+
+  // ---------- phone (personal edition): every calendar on the phone, Gmail bookings, scheduled alerts ----------
+  const N = () => window.SelahNative && typeof SelahNative.calendars === 'function' ? SelahNative : null;
+  function phoneRefresh() {
+    const n = N(); if (!n) return; const st = S();
+    try {
+      if (n.calendarAccess()) {
+        st.phoneEvents = JSON.parse(n.calendars(Date.now() - C.DAY, Date.now() + 30 * C.DAY)).map(e => ({ ...e, kind: C.phoneKind(e.title, e.account + ' ' + e.accountType) }));
+        st.phoneEventsAt = Date.now();
+      }
+      const found = JSON.parse(n.bookings() || '[]');
+      if (found.length) { const m = new Map((st.bookings || []).map(b => [b.id, b])); for (const b of found) m.set(b.id, b); st.bookings = [...m.values()].filter(b => !b.start || new Date(b.start) > Date.now() - 2 * C.DAY); }
+      C.save();
+    } catch {}
+    scheduleAlerts();
+  }
+  // The phone owns the alarm clock; Tija hands it the next three days of alerts every time anything changes.
+  function scheduleAlerts() { const n = N(); if (!n) return; try { n.schedule(S().settings.notify ? JSON.stringify(C.alerts(new Date(), 72)) : '[]'); } catch {} }
+  async function askNotify() {
+    if (N()) { N().askNotifications(); return true; }
+    if (!('Notification' in window)) return false;
+    return (await Notification.requestPermission()) === 'granted';
+  }
+  function phoneRows() {
+    const n = N(); let acc = []; try { acc = JSON.parse(n.gmailAccounts()); } catch {}
+    const cal = n.calendarAccess(), count = (S().phoneEvents || []).length;
+    return `<div class="set-row"><div class="l"><b>Phone calendars</b><small>${cal ? `Every Google and Outlook calendar on this phone · ${count} events` : 'Bring every calendar on this phone into one view'}</small></div>${cal ? '<span class="chip">On</span>' : '<button class="btn btn-ember" data-act="cal-allow">Allow</button>'}</div>
+      <div class="set-row"><div class="l"><b>Gmail</b><small>${acc.length ? acc.map(esc).join(', ') : 'Finds tickets, flights and bookings. Read only.'}</small></div><button class="btn" data-act="gmail-add">${acc.length ? 'Add another' : 'Add'}</button></div>`;
+  }
+  // Native calls back here after a permission dialog, a Gmail sign-in or a background scan.
+  window.tijaNative = (ev, msg) => { if (msg) toast(msg); phoneRefresh(); if (['more', 'today'].includes(view) && !sheetOpen) render(); if (onb) onbPaint(); };
+  // Everything that isn't a job (focus log, check-ins, settings, phone calendars, bookings) through your own backend.
+  async function syncDevices() {
+    if (API.isDemo()) return;
+    try { const r = await API.state('get'); if (r && r.state) C.applySync(r.state); await API.state('put', C.syncPayload()); } catch {}
+  }
 
   // ---------- request catcher (personal phone edition only: window.SelahNative exists) ----------
   function nativeConfigure() {
@@ -755,11 +833,11 @@
 
   function openConnect() {
     openSheet(`
-      <p class="eyebrow">Connect</p><h2>Your Google backend</h2>
-      <p class="muted" style="margin-top:0">Paste the web app URL and owner token from the Apps Script setup (see docs/BACKEND_SETUP.md). This unlocks briefs from clients, your team calendar sheet, calendars and email delivery.</p>
-      <div class="field"><label for="curl">Web app URL</label><input id="curl" class="input" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(API.apiUrl())}"></div>
-      <div class="field"><label for="ctok">Owner token</label><input id="ctok" class="input" type="password" autocomplete="off" value="${esc(API.token())}"></div>
-      <div class="actions"><button class="btn btn-ember" data-act="connect-save">Save & sync</button>${!API.isDemo() ? '<button class="btn" data-act="connect-clear">Disconnect</button>' : ''}</div>`, 'connect');
+      <p class="eyebrow">Sync</p><h2>One Tija on every device</h2>
+      <p class="muted" style="margin-top:0">Tija keeps your work in your own Google account, so your phone and Mac always match and clients can send you briefs. Set it up once on your Mac with the guide (about 15 minutes). It gives you two codes to paste here.</p>
+      <div class="field"><label for="curl">Server link</label><input id="curl" class="input" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(API.apiUrl())}"></div>
+      <div class="field"><label for="ctok">Secret key</label><input id="ctok" class="input" type="password" autocomplete="off" value="${esc(API.token())}"></div>
+      <div class="actions"><button class="btn btn-ember" data-act="connect-save">Save and sync</button>${!API.isDemo() ? '<button class="btn" data-act="connect-clear">Turn off sync</button>' : ''}</div>`, 'connect');
   }
 
   function openReschedule(id) {
@@ -771,13 +849,50 @@
   }
 
   // ---------- prayer ----------
+  // ---------- onboarding: full-screen steps, one idea and one button each (inspired by the Bible App's first run) ----------
+  let onb = null;
   function welcome() {
-    openSheet(`<p class="eyebrow">Welcome to Tija</p><h2>Work well. Rest well.</h2>
-      <p class="muted" style="margin-top:6px">Three quick things so Tija plans around your real life. You can change them any time in Studio.</p>
-      <div class="field"><label for="wname">What should I call you?</label><input id="wname" class="input" autocomplete="given-name" placeholder="First name"></div>
-      <div class="field"><label for="wrest">Your rest day</label><select id="wrest" class="input">${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => `<option value="${i}" ${i === 0 ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
-      <div class="field"><label for="wfocus">Real deep-work hours in a day</label><input id="wfocus" class="input" type="number" inputmode="numeric" min="1" max="12" value="5"></div>
-      <div class="actions"><button class="btn btn-ember" data-act="welcome-done">Let’s begin</button></div>`, 'welcome');
+    if (onb) return;
+    onb = { steps: ['hello', 'name', 'rhythm', ...(N() ? ['calendars', 'gmail'] : []), 'notify', 'done'], i: 0, el: document.createElement('div') };
+    Object.assign(onb.el, { className: 'onb' }); onb.el.setAttribute('role', 'dialog'); onb.el.setAttribute('aria-modal', 'true'); onb.el.setAttribute('aria-label', 'Welcome to Tija');
+    document.body.appendChild(onb.el); onb.el.addEventListener('click', onbClick); onbPaint();
+  }
+  function onbPaint() {
+    if (!onb) return;
+    const st = S().settings, step = onb.steps[onb.i], n = N(), mark = `<span class="brand-mark onb-mark" aria-hidden="true">${I.mark}</span>`;
+    let acc = []; try { acc = n ? JSON.parse(n.gmailAccounts()) : []; } catch {}
+    const calOn = n && n.calendarAccess();
+    const pg = {
+      hello: { art: mark, h: 'Your studio, held together.', p: 'Briefs, deadlines and focus in one calm place.', main: 'Get started' },
+      name: { h: 'What should Tija call you?', p: 'Just your first name.', body: `<input id="oname" class="input onb-input" autocomplete="given-name" placeholder="First name" value="${esc(st.name || '')}">`, main: 'Continue' },
+      rhythm: { h: 'When do you work?', p: 'Tija plans around your real hours and keeps your rest day clear.', main: 'Continue',
+        body: `<div class="onb-grid"><label>Start<input id="ostart" type="time" class="input" value="${st.workStart}"></label><label>Finish<input id="oend" type="time" class="input" value="${st.workEnd}"></label>
+          <label>Rest day<select id="orest" class="input">${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => `<option value="${i}" ${+st.restDay === i ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+          <label>Deep-work hours<input id="ofocus" type="number" inputmode="numeric" min="1" max="12" class="input" value="${st.focusHours}"></label></div>` },
+      calendars: { h: 'All your calendars, one view.', p: 'Every Google account and Outlook calendar on this phone. Tija warns you when things clash.', main: calOn ? 'Continue' : 'Allow calendars', act: calOn ? '' : 'cal', skip: !calOn, note: calOn ? `${(S().phoneEvents || []).length} events found` : '' },
+      gmail: { h: 'Tickets and flights, caught.', p: 'Add Gmail and Tija finds bookings and reminds you in time. It only reads.', main: acc.length ? 'Continue' : 'Add Gmail', act: acc.length ? '' : 'gmail', skip: !acc.length, note: acc.map(esc).join(' · '), extra: acc.length ? '<button class="link" data-o="gmail">Add another account</button>' : '' },
+      notify: { h: 'A step ahead, gently.', p: 'Clashes, deadlines and flights, plus one calm note each morning and evening.', main: st.notify ? 'Continue' : 'Turn on', act: st.notify ? '' : 'notify', skip: !st.notify },
+      done: { art: mark, h: `You’re set${st.name ? ', ' + esc(st.name) : ''}.`, p: 'Work well. Rest well.', main: 'Open Today' }
+    }[step];
+    onb.el.innerHTML = `<div class="onb-top"><div class="onb-dots" aria-label="Step ${onb.i + 1} of ${onb.steps.length}">${onb.steps.map((_, k) => `<i class="${k <= onb.i ? 'on' : ''}"></i>`).join('')}</div>${pg.skip ? '<button class="link onb-skip" data-o="next">Not now</button>' : ''}</div>
+      <div class="onb-page">${pg.art || ''}<h1>${pg.h}</h1><p>${pg.p}</p>${pg.body || ''}${pg.note ? `<p class="onb-note">${pg.note}</p>` : ''}</div>
+      <div class="onb-foot"><button class="btn btn-ember onb-main" data-o="${pg.act || 'next'}">${pg.main}</button>${pg.extra || ''}${onb.i > 0 && step !== 'done' ? '<button class="link" data-o="back">Back</button>' : ''}</div>`;
+  }
+  async function onbClick(e) {
+    const b = e.target.closest('[data-o]'); if (!b || !onb) return;
+    const o = b.dataset.o, st = S().settings, step = onb.steps[onb.i], q = id => onb.el.querySelector('#' + id);
+    if (o === 'back') { onb.i = Math.max(0, onb.i - 1); return onbPaint(); }
+    if (step === 'name') st.name = q('oname').value.trim();
+    if (step === 'rhythm') { st.workStart = q('ostart').value || st.workStart; st.workEnd = q('oend').value || st.workEnd; st.restDay = +q('orest').value; st.focusHours = Math.min(12, Math.max(1, +q('ofocus').value || 5)); }
+    if (o === 'cal') { N()?.allowCalendars(); return; }      // the phone calls tijaNative() back, which repaints this step
+    if (o === 'gmail') { N()?.addGmail(); return; }
+    if (o === 'notify') { if (await askNotify()) st.notify = true; else toast('Notifications are blocked in settings'); }
+    C.save(); C.touch();
+    if (step === 'done') {
+      st.onboarded = true; C.save(); const el = onb.el; onb = null; el.classList.add('out');
+      setTimeout(() => { el.remove(); lastView = null; render(); nativeConfigure(); scheduleAlerts(); }, 380); return;
+    }
+    onb.i++; onbPaint();
   }
   function bellBanner(b, key) {
     $('.bell')?.remove(); const el = document.createElement('div'); el.className = 'bell'; el.setAttribute('role', 'alert');
@@ -981,8 +1096,8 @@
     if (d.wstatus) { const prev = findItem(d.id).ref.status || 'Not Started'; await setWork(d.id, d.wstatus, $('#wlink')?.value.trim()); openItem(d.id); render(); toast(`Sheet: ${d.wstatus}`, { label: 'Undo', fn: async () => { await setWork(d.id, prev); render(); } }); return; }
     if (d.toggle) {
       const k = d.toggle, st = S();
-      if (k === 'notify' && !st.settings.notify) { const p = await Notification?.requestPermission?.(); if (p !== 'granted') { toast('Notifications are blocked in this browser’s settings'); return; } }
-      st.settings[k] = !st.settings[k]; C.save(); t.setAttribute('aria-checked', st.settings[k]); return;
+      if (k === 'notify' && !st.settings.notify && !(await askNotify())) { toast('Notifications are blocked in settings'); return; }
+      st.settings[k] = !st.settings[k]; C.save(); C.touch(); t.setAttribute('aria-checked', st.settings[k]); if (k === 'notify') scheduleAlerts(); return;
     }
     if (d.share) { share(d.share, d.label); return; }
     if (d.copy) { await navigator.clipboard.writeText(d.copy).catch(() => {}); toast('Copied'); return; }
@@ -1016,13 +1131,14 @@
       case 'ai-write': aiWrite(d); break;
       case 'ai-plan': aiPlan(true); break;
       case 'sound-next': { const order = ['off', 'brown', 'rain', 'hum']; setSound(order[(order.indexOf(timer.sound || 'off') + 1) % order.length]); render(); break; }
-      case 'welcome-done': { const st = S().settings; st.name = $('#wname').value.trim(); st.restDay = +$('#wrest').value; st.focusHours = Math.min(12, Math.max(1, +$('#wfocus').value || 5)); st.onboarded = true; C.save(); closeSheet(); lastView = null; render(); break; }
       case 'install': installPrompt?.prompt(); installPrompt = null; break;
       case 'overwhelm': openOverwhelm(); break;
       case 'peek': S()._peek = C.iso(new Date()); render(); break;
       case 'quick': openQuickAdd(); break;
       case 'qa-save': quickSave(); break;
       case 'connect': openConnect(); break;
+      case 'cal-allow': N()?.allowCalendars(); break;
+      case 'gmail-add': N()?.addGmail(); break;
       case 'connect-save': API.setApiUrl($('#curl').value.trim()); API.setToken($('#ctok').value.trim()); closeSheet(); render(); sync(); break;
       case 'connect-clear': API.setApiUrl(''); API.setToken(''); closeSheet(); render(); break;
       case 'focus-on': timer.taskId = d.id; if (sheetOpen === 'overwhelm' && timer.phase === 'idle') timer.mode = 'sprint'; view = 'focus'; closeSheet(); render(); break;
@@ -1049,7 +1165,7 @@
       case 'rested': { S().checkins[C.iso(new Date())] = { ...(S().checkins[C.iso(new Date())] || {}), rested: true }; C.save(); render(); toast('Rest recorded. Good.'); break; }
       case 'reschedule': openReschedule(d.id); break;
       case 'pin': lock(true); break;
-      case 'ics': await navigator.clipboard.writeText(API.icsUrl()).catch(() => {}); toast('Feed URL copied. Add it in Calendar → Add subscription.'); break;
+      case 'ics': await navigator.clipboard.writeText(API.icsUrl()).catch(() => {}); toast('Link copied. In Google or Apple Calendar choose Add calendar → From URL and paste it.'); break;
       case 'org-link': openSheet(`<p class="eyebrow">Client link</p><h2>A link just for them</h2>
           <div class="field"><label for="olorg">Client or organisation</label><input id="olorg" class="input" autocomplete="organization" placeholder="e.g. Grace Fellowship" autofocus></div>
           <div class="field"><label for="oltype">Kind of work they usually need</label><select id="oltype" class="input">${C.CATS.map(c => `<option value="${c}">${C.CAT_LABEL[c]}</option>`).join('')}<option value="">Let them choose</option></select></div>
@@ -1066,7 +1182,7 @@
   });
   document.addEventListener('change', e => {
     const t = e.target, st = S();
-    if (t.dataset.setting) { const k = t.dataset.setting; st.settings[k] = t.type === 'number' ? +t.value : t.value; C.save(); if (k === 'theme') applyTheme(); if (k === 'name') render(); if (k === 'name' || k === 'aliases') nativeConfigure(); }
+    if (t.dataset.setting) { const k = t.dataset.setting; st.settings[k] = t.type === 'number' ? +t.value : t.value; C.save(); C.touch(); if (k === 'theme') applyTheme(); if (k === 'name') render(); if (k === 'name' || k === 'aliases') nativeConfigure(); }
     if (t.dataset.bell) { st.settings.bells[t.dataset.bell] = t.value; C.save(); }
     if (t.dataset.effort) { const it = findItem(t.dataset.effort); if (it.kind === 'job') { it.ref.effortHrs = +t.value; pushJob(it.ref); } }
     if (t.dataset.notes) { const it = findItem(t.dataset.notes); it.ref.notes = t.value; if (it.kind === 'job') pushJob(it.ref); else C.save(); }

@@ -72,7 +72,7 @@
 
   // ---------- state ----------
   const KEY = 'selah.state.v1';
-  const blank = () => ({ jobs: [], work: [], events: [], settings: { ...DEFAULT_SETTINGS }, journal: [], focusLog: [], voice: [], checkins: {}, bellsDone: {}, lastSync: null, seenRequests: [] });
+  const blank = () => ({ jobs: [], work: [], events: [], settings: { ...DEFAULT_SETTINGS }, journal: [], focusLog: [], voice: [], checkins: {}, bellsDone: {}, lastSync: null, phoneEvents: [], bookings: [], seenRequests: [] });
   let state = blank();
   function load() {
     try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) state = { ...blank(), ...s, settings: { ...DEFAULT_SETTINGS, ...s.settings, bells: { ...DEFAULT_SETTINGS.bells, ...(s.settings || {}).bells } } }; } catch {}
@@ -131,13 +131,13 @@
     if (d.getDay() === +state.settings.restDay) return 'Rest day';
     if (HOLIDAYS[k]) return HOLIDAYS[k];
     // all-day end dates are exclusive (ICS / Google convention)
-    const ev = state.events.find(e => (e.kind === 'rest' || e.kind === 'off') && e.allDay && e.start.slice(0, 10) <= k && (k < (e.end || '').slice(0, 10) || e.start.slice(0, 10) === k));
+    const ev = allEvents().find(e => (e.kind === 'rest' || e.kind === 'off') && e.allDay && e.start.slice(0, 10) <= k && (k < (e.end || '').slice(0, 10) || e.start.slice(0, 10) === k));
     return ev ? ev.title : '';
   }
   function workdaysBetween(a, b) { let n = 0; const t = today0(); for (let i = a; i <= b; i++) { const d = new Date(t.getTime() + i * DAY); if (!isRestDay(d)) n++; } return Math.max(n, 0); }
   function meetingHours(d) {
     const k = iso(d); let h = 0;
-    for (const e of state.events) { if (e.allDay || iso(new Date(e.start)) !== k || e.kind === 'rest' || e.kind === 'off') continue; h += Math.max(0, (new Date(e.end) - new Date(e.start)) / 36e5); }
+    for (const e of allEvents()) { if (e.allDay || iso(new Date(e.start)) !== k || e.kind === 'rest' || e.kind === 'off') continue; h += Math.max(0, (new Date(e.end) - new Date(e.start)) / 36e5); }
     return Math.min(h, 10);
   }
   // Spread each open item's effort across the workdays before its internal due date
@@ -320,6 +320,97 @@
 
   function greeting() { const h = new Date().getHours(); return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : h < 21 ? 'Good evening' : 'Rest well'; }
 
+  // ---------- everything in one calendar ----------
+  // Server calendars (Apps Script), the phone's own calendars (every Google account + Outlook on it)
+  // and bookings found in Gmail, de-duplicated by title and start minute.
+  function allEvents() {
+    const seen = new Set(), out = [];
+    const books = (state.bookings || []).filter(b => b.start).map(b => ({ id: 'bk-' + b.id, title: b.title, start: b.start, end: b.end || new Date(new Date(b.start).getTime() + 2 * 36e5).toISOString(), allDay: false, kind: 'booking', calendar: b.kind, where: b.where || '' }));
+    for (const e of [...(state.events || []), ...(state.phoneEvents || []), ...books]) {
+      const key = (e.title || '').trim().toLowerCase() + '|' + String(e.start).slice(0, 16);
+      if (!seen.has(key)) { seen.add(key); out.push(e); }
+    }
+    return out;
+  }
+  // Phone calendar events: rest words mark days off; Exchange/Outlook accounts count as work.
+  function phoneKind(title, account) {
+    if (/\b(off|leave|sabbath|holiday|vacation|rest)\b/i.test(title || '')) return 'off';
+    if (/church|service|worship/i.test(title || '')) return 'church';
+    return /exchange|outlook|microsoft|office/i.test(account || '') ? 'work' : 'personal';
+  }
+
+  // Things that collide: two timed events at once, or a deadline on a rest day or a meeting-heavy day.
+  function clashes(days = 7, now = new Date()) {
+    const out = [], base = new Date(now); base.setHours(0, 0, 0, 0); const end = new Date(base.getTime() + days * DAY);
+    const timed = allEvents().filter(e => !e.allDay && !['rest', 'off', 'prayer'].includes(e.kind))
+      .map(e => ({ ...e, s: new Date(e.start), f: new Date(e.end || e.start) })).filter(e => e.f > now && e.s < end).sort((a, b) => a.s - b.s);
+    for (let i = 0; i < timed.length; i++) for (let j = i + 1; j < timed.length && timed[j].s < timed[i].f; j++)
+      out.push({ id: 'x-' + timed[i].id + '-' + timed[j].id, type: 'overlap', at: timed[j].s.toISOString(), day: iso(timed[j].s), text: `${timed[i].title} overlaps ${timed[j].title}` });
+    for (const it of items().filter(i => !i.done && i.due)) {
+      const d = parseDate(it.due), n = daysUntil(it.due); if (!d || n < 0 || n >= days) continue;
+      const rest = isRestDay(d), busy = meetingHours(d);
+      if (rest) out.push({ id: 'r-' + it.id, type: 'rest', at: d.toISOString(), day: iso(d), text: `${it.title} is due on a rest day (${rest})` });
+      else if (busy >= 5) out.push({ id: 'b-' + it.id, type: 'busy', at: d.toISOString(), day: iso(d), text: `${it.title} is due on a day with ${Math.round(busy)} h of meetings` });
+    }
+    return out;
+  }
+
+  // ---------- sync between devices ----------
+  // Jobs, work and server events already live in the backend sheet. This merges the rest.
+  const SYNC_LISTS = { focusLog: f => f.at + '|' + (f.id || ''), journal: j => j.at || JSON.stringify(j), voice: v => v, seenRequests: v => v, bookings: b => b.id };
+  function syncPayload() {
+    const o = { stamp: state.stamp || 0, settings: { ...state.settings }, checkins: state.checkins, bellsDone: state.bellsDone, phoneEvents: state.phoneEvents, phoneEventsAt: state.phoneEventsAt || 0, aiPlan: state.aiPlan };
+    for (const k of Object.keys(SYNC_LISTS)) o[k] = state[k] || [];
+    return o;
+  }
+  // Lists are unioned (nothing logged on one device is lost); per-day records merge; settings: newest wins.
+  function mergeSync(local, remote) {
+    if (!remote) return local;
+    const out = { ...local };
+    for (const [k, key] of Object.entries(SYNC_LISTS)) {
+      const m = new Map(); for (const x of [...(remote[k] || []), ...(local[k] || [])]) m.set(key(x), x);
+      out[k] = [...m.values()].sort((a, b) => String(a.at || '').localeCompare(String(b.at || ''))).slice(k === 'focusLog' ? -2000 : -500);
+    }
+    for (const k of ['checkins', 'bellsDone']) { out[k] = { ...(remote[k] || {}) }; for (const [d, v] of Object.entries(local[k] || {})) out[k][d] = typeof v === 'object' && v ? { ...(out[k][d] || {}), ...v } : v; }
+    const newer = (remote.stamp || 0) > (local.stamp || 0);
+    if (newer && remote.settings) out.settings = { ...local.settings, ...remote.settings, pinHash: local.settings.pinHash || remote.settings.pinHash };
+    if ((remote.phoneEventsAt || 0) > (local.phoneEventsAt || 0)) { out.phoneEvents = remote.phoneEvents || []; out.phoneEventsAt = remote.phoneEventsAt; }
+    if (newer && remote.aiPlan) out.aiPlan = remote.aiPlan;
+    out.stamp = Math.max(local.stamp || 0, remote.stamp || 0);
+    return out;
+  }
+  function applySync(remote) { const m = mergeSync({ ...state, ...syncPayload() }, remote); Object.assign(state, m); save(); return state; }
+  function touch() { state.stamp = Date.now(); save(); }
+
+  // ---------- what to tell you, and when ----------
+  // A list of { id, at (ms), title, text, channel } for the phone to schedule. Pure: no DOM, no clocks but `now`.
+  function alerts(now = new Date(), hours = 48) {
+    const out = [], horizon = now.getTime() + hours * 36e5, add = (id, at, title, text, channel) => { at = +at; if (at > now.getTime() && at <= horizon) out.push({ id, at, title, text, channel }); };
+    const at = (d, h, m) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
+    for (const e of allEvents()) {
+      if (e.allDay || ['rest', 'off', 'prayer'].includes(e.kind)) continue;
+      const s = new Date(e.start), flight = /flight|airline|airways|boarding|\b[A-Z]{2}\s?\d{2,4}\b/.test(e.title + ' ' + (e.calendar || ''));
+      const lead = e.kind === 'booking' ? (flight ? 180 : 60) : 15;
+      add('ev-' + (e.id || e.title + e.start), s - lead * 6e4, e.title, `${flight ? 'Flight' : e.kind === 'booking' ? 'Starts' : 'In'} ${lead >= 60 ? lead / 60 + ' h' : lead + ' min'}${flight ? '. Time to leave for the airport.' : ''}${e.where ? ' · ' + e.where : ''}`, e.kind === 'booking' ? 'bookings' : 'events');
+    }
+    const soon = clashes(3, now);
+    for (const c of soon) add('cl-' + c.id, Math.max(now.getTime() + 6e4, +at(c.day + 'T00:00', 7, 0) - DAY), c.type === 'overlap' ? 'Clash' : 'Heads up', c.text, 'clashes');
+    for (const it of items().filter(i => !i.done && i.due)) {
+      const d = parseDate(it.due); if (!d) continue;
+      add('dl1-' + it.id, at(d.getTime() - DAY, 9, 0), 'Due tomorrow', `${it.title}${it.who ? ' · ' + it.who : ''}`, 'deadlines');
+      add('dl0-' + it.id, at(d, 9, 0), 'Due today', `${it.title}${it.who ? ' · ' + it.who : ''}`, 'deadlines');
+    }
+    for (let i = 0; i <= 2; i++) {
+      const day = new Date(today0().getTime() + i * DAY), its = items().filter(x => !x.done && x.due), due = its.filter(x => x.due === iso(day)).length;
+      const ev = allEvents().filter(e => !e.allDay && iso(new Date(e.start)) === iso(day)).length, cl = soon.filter(c => c.day === iso(day)).length;
+      const parts = [due && `${due} due`, ev && `${ev} on the calendar`, cl && `${cl} clash${cl > 1 ? 'es' : ''}`].filter(Boolean);
+      add('am-' + iso(day), at(day, 7, 0), 'Your day', parts.length ? parts.join(' · ') : 'A clear day. Pick one thing that matters.', 'digest');
+      const tmr = new Date(day.getTime() + DAY), tdue = its.filter(x => x.due === iso(tmr)).length, tev = allEvents().filter(e => !e.allDay && iso(new Date(e.start)) === iso(tmr)).length;
+      add('pm-' + iso(day), at(day, 20, 30), 'Tomorrow', [tdue && `${tdue} due`, tev && `${tev} on the calendar`].filter(Boolean).join(' · ') || 'Nothing booked. Rest well.', 'digest');
+    }
+    return out.sort((a, b) => a.at - b.at).slice(0, 60);
+  }
+
   function uid(p = 'j') { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
   window.SelahCore = {
@@ -327,6 +418,6 @@
     DAY, iso, today0, parseDate, daysUntil, fmtDue, fmtTime, HOLIDAYS, VERSES, BELLS, verseFor, bibleUrl, EFFORT, CATS, CAT_LABEL,
     WORK_STATUS, JOB_STATUS, JOB_LABEL, DEFAULT_SETTINGS, FIRST,
     get state() { return state; }, set state(v) { state = v; }, load, save, blank, items, score, tier, capacity, isRestDay, restReport,
-    focusMinutes, parseQuick, greeting, uid, workTitle, internalDue, message, plan, seasons, patterns, easter
+    focusMinutes, allEvents, phoneKind, clashes, syncPayload, mergeSync, applySync, touch, alerts, parseQuick, greeting, uid, workTitle, internalDue, message, plan, seasons, patterns, easter
   };
 })();
