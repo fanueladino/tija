@@ -186,6 +186,12 @@
         c.blocks.push({ id: it.id, title: it.title, hrs: Math.round(h * 4) / 4, source: it.source, p: it.p }); c.free -= h; need -= h;
       }
       if (need > .25 && due < days) atRisk.push({ id: it.id, title: it.title, short: Math.round(need * 10) / 10, due: it.due });
+      // Not finished by its day? It carries forward into the next free days instead of disappearing.
+      for (let i = last + 1; i < days && need > .01; i++) {
+        const c = cols[i]; if (c.rest || c.free < .25) continue;
+        const h = Math.min(need, c.free, 3);
+        c.blocks.push({ id: it.id, title: it.title, hrs: Math.round(h * 4) / 4, source: it.source, p: it.p, carried: true }); c.free -= h; need -= h;
+      }
     }
     return { days: cols, atRisk };
   }
@@ -221,6 +227,14 @@
   function rememberVoice(text) { if (!text || text.length < 20) return; (state.voice ||= []).push(text.slice(0, 600)); state.voice = state.voice.slice(-8); save(); }
   function learned() { return { pace: learnedPace(), focus: patterns(), voice: (state.voice || []).slice(-4) }; }
 
+  // ---------- carried forward: missed delivery days roll into today as top priority ----------
+  // (plan() already places overdue work first; this lists the client jobs whose person hasn't been told yet)
+  function carried() {
+    return items().filter(i => !i.done && daysUntil(i.due) < 0 && !['new', 'review', 'Ready for Review'].includes(i.status))
+      .map(i => ({ ...i, needsNote: i.kind === 'job' && i.source === 'client' && i.ref.delayNoticeFor !== i.due }))
+      .sort((a, b) => daysUntil(a.due) - daysUntil(b.due));
+  }
+
   // ---------- patterns: when do you focus best? ----------
   function patterns() {
     const byHour = Array(24).fill(0); for (const f of state.focusLog) { const end = new Date(f.at); const h = new Date(end.getTime() - f.min * 6e4).getHours(); byHour[h] += f.min; }
@@ -246,6 +260,10 @@
     ],
     reschedule: [
       "Hi {first}, I hope you're well! I'm working on your {title} and I want to give it the care it deserves. Would {newdate} work for you instead?\n\nIf {due} is fixed, just let me know and I'll make it happen. Thank you for your patience and understanding.{me}"
+    ],
+    delay: [
+      "Hi {first}, I hope you're well. I'm sorry, your {title} isn't ready yet. I want it to be right, so it's taking me a little longer than planned.\n\nIt will be with you by {newdate}. Thank you so much for your patience.{me}",
+      "Hello {first}, a quick and honest update: your {title} needs a little more time than I promised. I'm sorry about that.\n\nI'm on it, and you'll have it by {newdate}. Thank you for understanding.{me}"
     ],
     nudge: [
       "Hi {first}, just checking in on the {title}. Have you had a chance to look through it? No rush at all. Whenever you're ready, send me your thoughts and I'll make the changes. If it's all good, I'll prepare the final files.{me}"
@@ -305,7 +323,7 @@
   function uid(p = 'j') { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
   window.SelahCore = {
-    learned, learnedPace, rememberVoice,
+    learned, learnedPace, rememberVoice, carried,
     DAY, iso, today0, parseDate, daysUntil, fmtDue, fmtTime, HOLIDAYS, VERSES, BELLS, verseFor, bibleUrl, EFFORT, CATS, CAT_LABEL,
     WORK_STATUS, JOB_STATUS, JOB_LABEL, DEFAULT_SETTINGS, FIRST,
     get state() { return state; }, set state(v) { state = v; }, load, save, blank, items, score, tier, capacity, isRestDay, restReport,

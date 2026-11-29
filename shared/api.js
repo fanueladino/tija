@@ -39,6 +39,7 @@
     LABELS,
     isDemo: () => !apiUrl(),
     apiUrl,
+    apiUrl,
     setApiUrl(u) { localStorage.setItem('selah.apiUrl', u || ''); },
 
     async profile() {

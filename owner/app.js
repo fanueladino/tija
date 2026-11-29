@@ -33,6 +33,8 @@
     if (API.isDemo() && !S().jobs.length && !S().work.length) seedDemo();
     if (location.hash === '#focus') view = 'focus';
     render();
+    nativeConfigure();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'more' && window.SelahNative) render(); });
     if (location.hash === '#add') openQuickAdd();
     if (!S().settings.onboarded) welcome();
     if (S().settings.pinHash) lock();
@@ -56,7 +58,7 @@
         const st = S();
         const newOnes = (r.jobs || []).filter(j => j.status === 'new' && !st.seenRequests.includes(j.id));
         st.jobs = mergeJobs(st.jobs, r.jobs || []);
-        if (r.icsToken) localStorage.setItem('selah.icsToken', r.icsToken); if ('aiReady' in r) localStorage.setItem('selah.aiReady', r.aiReady ? '1' : '0');
+        if (r.icsToken) localStorage.setItem('selah.icsToken', r.icsToken); if ('aiReady' in r) localStorage.setItem('selah.aiReady', r.aiReady ? '1' : '0'); setTimeout(() => aiPlan(), 0);
         st.work = r.work || []; st.events = r.events || [];
         st.lastSync = r.serverTime;
         if (newOnes.length) { notify('New brief' + (newOnes.length > 1 ? 's' : ''), newOnes.map(j => j.title).join(', ')); st.seenRequests.push(...newOnes.map(j => j.id)); }
@@ -133,7 +135,6 @@
 
   const VIEWS = {
     today() {
-      const gate = restGate(); if (gate) return gate;
       const st = S(), its = C.items(), open = its.filter(i => !i.done);
       const over = open.filter(i => C.daysUntil(i.due) < 0), dueToday = open.filter(i => C.daysUntil(i.due) === 0);
       const week = open.filter(i => { const d = C.daysUntil(i.due); return d >= 0 && d <= 7; });
@@ -159,13 +160,15 @@
               ${!checkin.energy && !late ? `<span class="tide-mini" role="group" aria-label="How is your energy?">${[1, 2, 3, 4, 5].map(n => `<button data-energy="${n}" aria-label="Energy ${n} of 5">${['🌑', '🌘', '🌗', '🌖', '🌕'][n - 1]}</button>`).join('')}</span>` : ''}
             </div>
           </section>
-          ${one ? `
+          ${restGate()}
+          ${carriedCard()}
+          ${aiDayCard() || (one ? `
           <section class="card one" aria-label="Your one thing">
             <p class="eyebrow">One thing</p>
             <h3>${esc(one.title)}</h3>
             <div class="row"><span class="src src-${one.source}"></span><span class="muted">${esc(one.who)}</span><span class="due ${dueCls(one)}">${C.fmtDue(one.due)}</span></div>
             <div class="row"><button class="btn btn-ember" data-act="focus-on" data-id="${esc(one.id)}">Focus</button><button class="btn" data-open="${esc(one.id)}">Open</button></div>
-          </section>` : ''}
+          </section>` : '')}
           ${needsYouCard(its)}
           <div class="section-h"><h2>Next</h2><button class="link" data-nav="work">All →</button></div>
           <section class="card list">${top.slice(1).filter(i => !(i.status === 'new' && i.source === 'client')).slice(0, 4).map(rowItem).join('') || empty('All clear', 'Rest, or make something for joy.')}</section>
@@ -300,6 +303,7 @@
               </dl></details>
               ${installPrompt ? '<button class="btn btn-ember" style="width:100%;margin-top:12px" data-act="install">Install now</button>' : ''}
             </section>`}
+            ${window.SelahNative ? catcherCard() : ''}
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Your data</p></div>
               <div class="set-group">
@@ -361,18 +365,15 @@
     return `<p style="font-size:0.8125rem;margin:10px 0 0">You’re over capacity. The lowest-priority client piece is <b>${esc(cand.title)}</b>.</p><button class="btn" style="margin-top:8px;width:100%" data-act="reschedule" data-id="${esc(cand.id)}">Draft a kind reschedule message</button>`;
   }
 
+  // Rest and Scripture support the work; they never block it. A slim note on rest days and at night.
   function restGate() {
-    const st = S(), k = C.iso(new Date()), h = new Date().getHours(), rest = C.isRestDay(C.today0());
-    if (st._peek === k) return '';
-    const night = h >= 22 || h < 5;
+    const k = C.iso(new Date()), h = new Date().getHours(), rest = C.isRestDay(C.today0()), night = h >= 22 || h < 5;
     if (!rest && !night) return '';
     const [v, ref] = night ? ['In peace I will lie down and sleep, for you alone, LORD, make me dwell in safety.', 'Psalm 4:8'] : C.verseFor(k + 'sabbath');
-    return `<section class="card hero" style="min-height:60dvh;display:grid;place-items:center;text-align:center">
-      <div><p class="eyebrow">${night ? 'Night' : esc(rest)}</p><h1 style="margin:10px 0">${night ? 'Rest <em>well</em>.' : 'A day to <em>rest</em>.'}</h1>
-      <p class="verse display" style="font-style:italic;font-size:1.625rem;max-width:24ch;margin:18px auto 6px">“${esc(v)}”</p><p class="muted" style="letter-spacing:.1em;font-size:0.75rem;text-transform:uppercase">${ref} · NIV</p><a class="btn btn-ghost" style="margin-top:6px" href="${C.bibleUrl(ref)}" target="_blank" rel="noopener">Open in Bible App</a>
-      <p class="muted" style="max-width:36ch;margin:18px auto">${night ? 'It’ll keep till morning.' : 'Your work can wait today.'}</p>
-      <button class="btn btn-ghost" data-act="peek">Peek anyway</button></div></section>`;
+    return `<a class="card rest-note" href="${C.bibleUrl(ref)}" target="_blank" rel="noopener">
+      <span class="eyebrow">${night ? 'Rest well' : esc(rest)}</span><span class="rest-verse">“${esc(v)}”</span><span class="muted rest-ref">${ref} · NIV</span></a>`;
   }
+
   // Loops to close: reviews waiting too long, delivered work to follow up (feedback + testimonial)
   function followUps() {
     const out = [], now = Date.now(), st = S();
@@ -478,17 +479,42 @@
     if (!r.ok) return toast(r.error);
     const before = ta.value; ta.value = r.text; toast('Drafted. Edit anything.', { label: 'Undo', fn: () => { ta.value = before; } });
   }
-  async function aiPlan() {
-    const pl = C.plan(7), open = C.items().filter(i => !i.done).sort((a, b) => b.score - a.score).slice(0, 20);
-    openSheet('<p class="eyebrow">This week</p><h2>Thinking…</h2><p class="ai-busy">Looking at your work, rest and calendar.</p>', 'aiplan');
-    const r = await API.ai('plan', { today: C.iso(new Date()), items: open.map(i => ({ id: i.id, title: i.title, due: i.due, hours: i.effort, p: i.p, status: i.status })), days: pl.days.map(d => ({ date: C.iso(d.date), rest: d.rest || '', cap: +(d.cap || 0).toFixed(1), load: +(d.load || 0).toFixed(1) })) }, C.learned()).catch(e => ({ ok: false, error: e.message }));
-    if (sheetOpen !== 'aiplan') return;
-    if (!r.ok) { closeSheet(); return toast(r.error); }
-    const f = findItem(r.focus);
-    openSheet(`<p class="eyebrow">This week</p><h2>${esc(r.note || 'Here’s your week.')}</h2>
-      ${f ? `<section class="card one" style="box-shadow:none;margin:14px 0"><p class="eyebrow">Start with</p><h3>${esc(f.title)}</h3><div class="row"><button class="btn btn-ember" data-act="focus-on" data-id="${esc(f.id)}">Focus</button></div></section>` : ''}
-      ${r.moves.filter(m => findItem(m.id)).map(m => `<button class="row-item" data-open="${esc(m.id)}"><span class="prio">✦</span><span><span class="t">${esc(findItem(m.id).title)}</span><span class="m">${esc(m.say)}</span></span><span></span></button>`).join('')}`, 'aiplan');
+  // AI is the planner: once a day (and whenever you ask) it reads your work, rest and calendar and sets the day.
+  function aiDayCard() {
+    const p = S().aiPlan; if (!API.aiReady() || !p || p.date !== C.iso(new Date())) return '';
+    const f = findItem(p.focus), moves = (p.moves || []).filter(m => findItem(m.id) && !findItem(m.id).done);
+    return `<section class="card one" aria-label="Your day">
+      <p class="eyebrow">Your day <button class="chip" data-act="ai-plan" style="float:right;border:0;min-height:28px" aria-label="Re-plan">↻</button></p>
+      <h3>${esc(p.note || 'Here’s your day.')}</h3>
+      ${f && !f.done ? `<div class="row"><span class="src src-${f.source}"></span><span class="muted">Start with</span><b>${esc(f.title)}</b></div><div class="row"><button class="btn btn-ember" data-act="focus-on" data-id="${esc(f.id)}">Focus</button><button class="btn" data-open="${esc(f.id)}">Open</button></div>` : ''}
+      ${moves.length ? `<div class="list" style="margin-top:10px">${moves.map(m => `<button class="row-item" data-open="${esc(m.id)}"><span class="prio">✦</span><span><span class="t">${esc(findItem(m.id).title)}</span><span class="m">${esc(m.say)}</span></span><span></span></button>`).join('')}</div>` : ''}
+    </section>`;
   }
+  let planBusy = false;
+  async function aiPlan(force) {
+    if (!API.aiReady() || planBusy) return;
+    const today = C.iso(new Date()); if (!force && S().aiPlan?.date === today) return;
+    planBusy = true; if (force) toast('Re-planning your day…');
+    const pl = C.plan(7), open = C.items().filter(i => !i.done).sort((a, b) => b.score - a.score).slice(0, 20);
+    const r = await API.ai('plan', { today, items: open.map(i => ({ id: i.id, title: i.title, due: i.due, hours: i.effort, p: i.p, status: C.daysUntil(i.due) < 0 ? 'LATE, carried forward' : i.status })), days: pl.days.map(d => ({ date: C.iso(d.date), rest: d.rest || '', cap: +(d.cap || 0).toFixed(1), load: +(d.cap - d.free || 0).toFixed(1) })) }, C.learned()).catch(e => ({ ok: false, error: e.message }));
+    planBusy = false;
+    if (!r.ok) { if (force) toast(r.error); return; }
+    S().aiPlan = { date: today, focus: r.focus, note: r.note, moves: r.moves }; C.save(); if (view === 'today') render();
+  }
+  function carriedCard() {
+    const c = C.carried(); if (!c.length) return '';
+    return `<section class="card"><div class="pad" style="padding-bottom:4px"><p class="eyebrow">Carried forward · top priority</p></div><div class="list">${c.slice(0, 4).map(i => `<div class="row-item"><span class="prio p1">P1</span><button class="plain" data-open="${esc(i.id)}"><span class="t">${esc(i.title)}</span><span class="m">${esc(i.who)} · due ${-C.daysUntil(i.due) === 1 ? 'yesterday' : -C.daysUntil(i.due) + ' days ago'}</span></button>${i.needsNote ? `<button class="chip" data-act="delay" data-id="${esc(i.id)}" style="border:1px solid var(--line)">Let them know</button>` : '<span class="muted" style="font-size:.75rem">Told ✓</span>'}</div>`).join('')}</div></section>`;
+  }
+  function openDelay(id) {
+    const j = findItem(id).ref, late = new Date().getHours() >= 15, nd = C.iso(new Date(Date.now() + (late ? 1 : 0) * C.DAY));
+    const msg = C.message('delay', j, { newdate: nd }), c = j.contact || {};
+    openSheet(`<p class="eyebrow">Carried forward</p><h2>A kind heads-up</h2>
+      <div class="field"><label for="dnew">New delivery day</label><input id="dnew" class="input" type="date" value="${nd}" min="${C.iso(new Date())}"></div>
+      <div class="field"><label for="dmsg2">Message</label><textarea id="dmsg2" class="input" style="min-height:150px">${esc(msg)}</textarea></div>
+      <div class="actions">${c.whatsapp ? `<button class="btn btn-ember" data-act="delay-send" data-how="sms" data-id="${esc(id)}">SMS</button><button class="btn" data-act="delay-send" data-how="wa" data-id="${esc(id)}">WhatsApp</button>` : ''}${j.thread && window.SelahNative ? `<button class="btn ${c.whatsapp ? '' : 'btn-ember'}" data-act="delay-send" data-how="chat" data-id="${esc(id)}">Reply in ${esc(j.thread.split('|')[0])}</button>` : ''}${c.email ? `<button class="btn" data-act="delay-send" data-how="mail" data-id="${esc(id)}">${isWork(c.email) ? 'Outlook' : 'Email'}</button>` : ''}<button class="btn" data-act="delay-send" data-how="copy" data-id="${esc(id)}">Copy</button></div>`, 'delay');
+    const d = $('#dnew'), m = $('#dmsg2'); d.addEventListener('change', () => { m.value = C.message('delay', j, { newdate: d.value }); });
+  }
+
 
   // Client links must be the public web address; inside the phone app location is a private local origin.
   function publicBase() { const p = (window.SELAH_CONFIG || {}).PUBLIC_URL; return p ? p.replace(/\/?$/, '/') : location.host === 'appassets.androidplatform.net' ? '' : location.href.replace(/[^/]*$/, ''); }
@@ -499,6 +525,25 @@
     if (view !== 'today') { go('today'); return true; }
     return false;
   };
+
+  // ---------- request catcher (personal phone edition only: window.SelahNative exists) ----------
+  function nativeConfigure() {
+    if (!window.SelahNative) return;
+    const names = [S().settings.name, ...(S().settings.aliases || '').split(',')].map(x => (x || '').trim()).filter(Boolean).join(',');
+    try { SelahNative.configure(JSON.stringify({ api: API.isDemo() ? '' : API.apiUrl(), token: API.token() || '', names })); } catch {}
+  }
+  function catcherCard() {
+    let st = {}; try { st = JSON.parse(SelahNative.status()); } catch {}
+    const on = SelahNative.hasAccess(), last = st.lastScan ? new Date(st.lastScan).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+    return `<section class="card">
+      <div class="pad" style="padding-bottom:0"><p class="eyebrow">Request catcher</p></div>
+      <div class="set-group">
+        <div class="set-row"><div class="l"><b>Chats & email</b><small>${on ? 'Watching. Scans every 3 hours.' : 'Off'}</small></div>${on ? '<span class="chip">On</span>' : '<button class="btn btn-ember" data-act="catcher-allow">Allow</button>'}</div>
+        <div class="set-row"><div class="l"><b>Waiting to scan</b><small>${last ? 'Last scan ' + last : API.isDemo() ? 'Scans start once Google is connected' : 'No scan yet'}</small></div><span class="num">${st.pending || 0}</span></div>
+        <div class="set-row"><div class="l"><b>Names people call you</b></div><input class="input" style="width:150px;min-height:40px" data-setting="aliases" value="${esc(S().settings.aliases || '')}" placeholder="Fanuel, Fan"></div>
+        ${API.isDemo() ? '' : '<div class="set-row"><div class="l"><b>Scan now</b></div><button class="btn" data-act="catcher-scan">Scan</button></div>'}
+      </div></section>`;
+  }
 
   function openSheet(html, id) {
     closeSheet(true); sheetOpen = id || true;
@@ -550,6 +595,7 @@
         ? `<div class="actions"><button class="btn btn-ember" data-act="accept" data-id="${esc(id)}">Accept</button><button class="btn" data-act="decline" data-id="${esc(id)}">Decline</button></div>`
         : `<div class="actions"><button class="btn btn-ember" data-act="deliver" data-id="${esc(id)}">${client ? 'Done & deliver' : 'Mark done'}</button><button class="btn" data-act="focus-on" data-id="${esc(id)}">Focus</button></div>`}
       ${c.email || c.whatsapp ? `<div class="contact-row">${c.email ? `<a class="chip" target="_blank" rel="noopener" href="${mailHref(c.email, j.title, '')}">${isWork(c.email) ? 'Outlook' : 'Email'}</a>` : ''}${c.whatsapp ? `<a class="chip" href="sms:+${digits(c.whatsapp)}">SMS</a><a class="chip" target="_blank" rel="noopener" href="https://wa.me/${digits(c.whatsapp)}">WhatsApp</a>` : ''}</div>` : ''}
+      ${j.ask ? `<div class="ai-box"><p class="eyebrow" style="margin:0 0 6px">${esc((j.thread || '').split('|')[0] || 'Chat')} · needs a quick question</p><textarea id="askmsg" class="input" style="min-height:90px">${esc(j.ask)}</textarea><div class="row" style="margin-top:8px"><button class="btn btn-ember" data-act="ask-send" data-id="${esc(id)}">Send question</button><button class="btn" data-act="ask-clear" data-id="${esc(id)}">It’s clear</button></div></div>` : ''}
       ${client && b && API.aiReady() ? `<div class="ai-box" id="aiBrief">${aiBriefHtml(j)}</div>` : ''}
       ${b && b.summary ? `<details class="disclose"><summary>Brief <span class="muted">${b.completeness || 0}%</span></summary><div class="brief-md">${esc(b.summary)}</div><button class="chip" data-copy="${esc(b.summary)}" style="margin-top:8px;border:1px solid var(--line)">Copy</button></details>` : ''}
       <details class="disclose"><summary>Details</summary>
@@ -931,10 +977,29 @@
       case 'sync': sync(); break;
       case 'pray': closeSheet(); openPrayer(); break;
       case 'brief-audio': speakBriefing(); break;
+      case 'delay': openDelay(d.id); break;
+      case 'delay-send': {
+        const j = findItem(d.id).ref, nd = $('#dnew').value, msg = $('#dmsg2').value; C.rememberVoice(msg);
+        if (d.how === 'sms') location.href = smsHref(j.contact.whatsapp, msg);
+        else if (d.how === 'wa') window.open(`https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent(msg)}`, '_blank');
+        else if (d.how === 'mail') window.open(mailHref(j.contact.email, j.title, msg), '_blank');
+        else if (d.how === 'chat' && window.SelahNative && SelahNative.reply(j.thread, msg)) toast('Sent in ' + j.thread.split('|')[0]);
+        else { await navigator.clipboard.writeText(msg).catch(() => {}); if (d.how === 'chat' && window.SelahNative) SelahNative.openApp(j.thread.split('|')[0]); toast('Copied'); }
+        if (nd) j.due = nd; j.delayNoticeFor = j.due; pushJob(j); closeSheet(); render(); break;
+      }
+      case 'ask-send': {
+        const j = findItem(d.id).ref, msg = $('#askmsg').value.trim(); if (!msg) break; C.rememberVoice(msg);
+        if (window.SelahNative && j.thread && SelahNative.reply(j.thread, msg)) toast('Asked in ' + j.thread.split('|')[0]);
+        else { await navigator.clipboard.writeText(msg).catch(() => {}); if (window.SelahNative && j.thread) SelahNative.openApp(j.thread.split('|')[0]); toast('Question copied. Paste it in the chat.'); }
+        j.ask = ''; j.notes = (j.notes ? j.notes + '\n' : '') + 'Asked: ' + msg; pushJob(j); closeSheet(); render(); break;
+      }
+      case 'ask-clear': { const j = findItem(d.id).ref; j.ask = ''; pushJob(j); closeSheet(); render(); break; }
+      case 'catcher-allow': SelahNative.openAccess(); break;
+      case 'catcher-scan': nativeConfigure(); SelahNative.scanNow(); toast('Scanning. New requests will appear after the next sync.'); break;
       case 'ai-brief': aiBrief(d.id); break;
       case 'ai-hours': { const j = findItem(d.id).ref; j.effortHrs = +d.hours; pushJob(j); toast('Effort set to ' + d.hours + 'h'); render(); break; }
       case 'ai-write': aiWrite(d); break;
-      case 'ai-plan': aiPlan(); break;
+      case 'ai-plan': aiPlan(true); break;
       case 'sound-next': { const order = ['off', 'brown', 'rain', 'hum']; setSound(order[(order.indexOf(timer.sound || 'off') + 1) % order.length]); render(); break; }
       case 'welcome-done': { const st = S().settings; st.name = $('#wname').value.trim(); st.restDay = +$('#wrest').value; st.focusHours = Math.min(12, Math.max(1, +$('#wfocus').value || 5)); st.onboarded = true; C.save(); closeSheet(); lastView = null; render(); break; }
       case 'install': installPrompt?.prompt(); installPrompt = null; break;
@@ -986,7 +1051,7 @@
   });
   document.addEventListener('change', e => {
     const t = e.target, st = S();
-    if (t.dataset.setting) { const k = t.dataset.setting; st.settings[k] = t.type === 'number' ? +t.value : t.value; C.save(); if (k === 'theme') applyTheme(); if (k === 'name') render(); }
+    if (t.dataset.setting) { const k = t.dataset.setting; st.settings[k] = t.type === 'number' ? +t.value : t.value; C.save(); if (k === 'theme') applyTheme(); if (k === 'name') render(); if (k === 'name' || k === 'aliases') nativeConfigure(); }
     if (t.dataset.bell) { st.settings.bells[t.dataset.bell] = t.value; C.save(); }
     if (t.dataset.effort) { const it = findItem(t.dataset.effort); if (it.kind === 'job') { it.ref.effortHrs = +t.value; pushJob(it.ref); } }
     if (t.dataset.notes) { const it = findItem(t.dataset.notes); it.ref.notes = t.value; if (it.kind === 'job') pushJob(it.ref); else C.save(); }

@@ -356,3 +356,10 @@ mark.sweep { background: none; color: inherit; }
 .ai-box .chip { border: 1px solid var(--line); min-height: 34px; margin: 8px 8px 0 0; }
 .ai-busy { color: var(--muted); animation: breathe 2.4s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: .45; } }
+
+button.plain { all: unset; cursor: pointer; display: block; min-width: 0; }
+button.plain:focus-visible { outline: 2px solid var(--ember-ink); border-radius: 6px; }
+
+.rest-note { display: grid; gap: 4px; padding: 14px 18px; text-decoration: none; color: inherit; box-shadow: none; background: var(--card-2); }
+.rest-verse { font: italic 400 1rem/1.4 var(--f-display); color: var(--ink-2); }
+.rest-ref { font-size: .6875rem; letter-spacing: .1em; text-transform: uppercase; }
