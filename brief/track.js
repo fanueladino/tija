@@ -1,4 +1,4 @@
-// Selah — client tracker. Parcel-style timeline for a brief, by track code.
+// Tija — client tracker. Parcel-style timeline for a brief, by track code.
 (function () {
   'use strict';
   const API = window.Selah;

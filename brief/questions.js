@@ -1,4 +1,4 @@
-// Selah brief question bank — pure data.
+// Tija brief question bank — pure data.
 // Question shape:
 //   { key, q, help?, type, options?, showIf?(answers)=>bool, required?, hard?, label?, sec?, max?, other?, placeholder?, input?, min?, max? }
 //   type: 'text' | 'long' | 'choice' | 'multi' | 'date' | 'scale' | 'links' | 'colour' | 'yesno'

@@ -1,10 +1,11 @@
-// Selah owner app — UI layer. Depends on shared/api.js (Selah) and owner/core.js (SelahCore).
+// Tija owner app — UI layer. Depends on shared/api.js (Selah) and owner/core.js (SelahCore).
 (function () {
   const C = window.SelahCore, API = window.Selah;
   const $ = (s, el = document) => el.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const S = () => C.state;
   const I = {
+    mark: '<svg viewBox="0 0 256 256" fill="currentColor"><path class="c1" d="M40 40h84v24H64v60H40z"/><path class="c2" d="M216 216h-84v-24h60v-60h24z"/><rect class="sq" x="100" y="100" width="56" height="56" rx="10"/></svg>',
     today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
     work: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 13h5M8 16h8"/></svg>',
     focus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>',
@@ -91,7 +92,7 @@
     app.innerHTML = `
       <div class="glow" aria-hidden="true"></div>
       <header class="top">
-        <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>Selah</span></div>
+        <div class="brand"><span class="brand-mark" aria-hidden="true">${I.mark}</span><span>Tija</span></div>
         <div class="top-actions">
           <button class="pause-btn" data-act="pray">${I.pray}<span>Pause</span></button>
           <button class="icon-btn" data-act="sync" aria-label="Sync now">${I.sync}<span class="sync-dot" aria-hidden="true"></span></button>
@@ -150,11 +151,8 @@
             <p class="eyebrow">${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
             <h1>${C.greeting()}${name}.</h1>
             <p class="sub">${summaryLine(over, dueToday, pct)}</p>
-            <div class="hero-stats" style="grid-template-columns:repeat(3,1fr)">
-              <div class="stat ${over.length ? 'hot' : ''}"><b>${over.length}</b><span>LATE</span></div>
-              <div class="stat ${dueToday.length ? 'warm' : ''}"><b>${dueToday.length}</b><span>TODAY</span></div>
-              <div class="stat"><b>${week.length}</b><span>THIS WEEK</span></div>
-            </div>
+            <p class="statline"><span class="${over.length ? 'hot' : ''}"><b data-count>${over.length}</b> late</span><i>·</i><span><b data-count>${dueToday.length}</b> today</span><i>·</i><span><b data-count>${week.length}</b> this week</span></p>
+            ${dayRibbon()}
             <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center">
               ${API.aiReady() ? chip('ai-plan', '✦ Plan') : ''}${chip('brief-audio', '▶ Briefing')}${chip('overwhelm', 'Breathe')}${late ? chip('shutdown', 'Close the day') : ''}
               ${!checkin.energy && !late ? `<span class="tide-mini" role="group" aria-label="How is your energy?">${[1, 2, 3, 4, 5].map(n => `<button data-energy="${n}" aria-label="Energy ${n} of 5">${['🌑', '🌘', '🌗', '🌖', '🌕'][n - 1]}</button>`).join('')}</span>` : ''}
@@ -164,8 +162,7 @@
           ${carriedCard()}
           ${aiDayCard() || (one ? `
           <section class="card one" aria-label="Your one thing">
-            <p class="eyebrow">One thing</p>
-            <h3>${esc(one.title)}</h3>
+            <div class="one-top">${ring(one)}<div><p class="eyebrow">One thing</p><h3>${esc(one.title)}</h3></div></div>
             <div class="row"><span class="src src-${one.source}"></span><span class="muted">${esc(one.who)}</span><span class="due ${dueCls(one)}">${C.fmtDue(one.due)}</span></div>
             <div class="row"><button class="btn btn-ember" data-act="focus-on" data-id="${esc(one.id)}">Focus</button><button class="btn" data-open="${esc(one.id)}">Open</button></div>
           </section>` : '')}
@@ -271,7 +268,7 @@
           <div class="grid">
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Brief links</p></div>
-              ${!base ? '<p class="muted" style="font-size:.875rem;margin:8px 0 0">Ready once Selah is online.</p>' : `<div class="links-grid">${links.map(([k, l]) => `<button class="link-pill" data-share="${base}brief.html${k ? '?type=' + k : ''}" data-label="${l}">${l}<span aria-hidden="true">↗</span></button>`).join('')}</div>
+              ${!base ? '<p class="muted" style="font-size:.875rem;margin:8px 0 0">Ready once Tija is online.</p>' : `<div class="links-grid">${links.map(([k, l]) => `<button class="link-pill" data-share="${base}brief.html${k ? '?type=' + k : ''}" data-label="${l}">${l}<span aria-hidden="true">↗</span></button>`).join('')}</div>
               <div class="pad" style="padding-top:0"><button class="btn" style="width:100%" data-act="org-link">+ For a specific client</button></div>`}
             </section>
             <section class="card">
@@ -295,7 +292,7 @@
               </div>
             </section>
             ${matchMedia('(display-mode: standalone)').matches || navigator.standalone ? '' : `<section class="card pad">
-              <details class="install-d"><summary><span class="eyebrow" style="margin:0">Install Selah</span><span class="muted" style="margin-left:auto;font-size:.8125rem">How</span></summary>
+              <details class="install-d"><summary><span class="eyebrow" style="margin:0">Install Tija</span><span class="muted" style="margin-left:auto;font-size:.8125rem">How</span></summary>
               <dl class="kv" style="grid-template-columns:76px 1fr;margin:12px 0 0">
                 <dt>iPhone</dt><dd>Safari → Share → <b>Add to Home Screen</b></dd>
                 <dt>Android</dt><dd>Chrome → ⋮ → <b>Install app</b></dd>
@@ -339,12 +336,15 @@
     const t = { 1: ['Running on empty. Do one small thing, then rest without guilt.', 'try Sprint 15'], 2: ['Low tide. Admin and easy wins first; save craft for tomorrow morning.', 'try Sprint 15'], 3: ['Steady. Pomodoros will carry you.', 'Pomodoro fits'], 4: ['Good energy. Put your hardest design first.', '52/17 fits'], 5: ['High tide. Protect a 90-minute deep block for the hardest piece.', 'Deep 90 fits'] }[e];
     return short ? t[1] : t[0];
   }
-  function todayTimeline() {
+  function todayBlocks() {
     const st = S(), now = new Date(), k = C.iso(now), list = [];
     for (const e of st.events) if (!e.allDay && C.iso(new Date(e.start)) === k) list.push({ t: new Date(e.start), end: new Date(e.end), title: e.title, sub: '', kind: e.kind });
     if (st.settings.bellsOn) for (const b of C.BELLS) { const [h, m] = st.settings.bells[b.id].split(':'); const t = new Date(); t.setHours(+h, +m, 0, 0); list.push({ t, end: new Date(t.getTime() + 5 * 6e4), title: b.label, sub: '', kind: 'prayer' }); }
     for (const f of st.focusLog.filter(f => f.at.slice(0, 10) === k)) list.push({ t: new Date(new Date(f.at).getTime() - f.min * 6e4), end: new Date(f.at), title: `Focused ${f.min} min`, sub: f.title || '', kind: 'work' });
-    list.sort((a, b) => a.t - b.t);
+    return list.sort((a, b) => a.t - b.t);
+  }
+  function todayTimeline() {
+    const now = new Date(), list = todayBlocks();
     let nowPlaced = false; const out = [];
     for (const x of list) {
       if (!nowPlaced && x.t > now) { out.push(`<div class="tl-item now" data-time="${C.fmtTime(now)}"><b>Now</b></div>`); nowPlaced = true; }
@@ -352,6 +352,21 @@
     }
     if (!nowPlaced) out.push(`<div class="tl-item now" data-time="${C.fmtTime(now)}"><b>Now</b></div>`);
     return out.join('');
+  }
+  // The day as one horizon line: blocks grow in, a sand marker breathes at now.
+  function dayRibbon() {
+    const H0 = 7, H1 = 21, pos = d => Math.max(0, Math.min(100, ((d.getHours() + d.getMinutes() / 60) - H0) / (H1 - H0) * 100));
+    const now = new Date(), blocks = todayBlocks().filter(x => x.end.getHours() >= H0 && x.t.getHours() < H1);
+    const bars = blocks.map((x, k) => { const l = pos(x.t), w = Math.max(1.5, pos(x.end) - l); return `<i class="rb-b k-${x.kind} ${x.end < now ? 'past' : ''}" style="left:${l}%;width:${w}%;--k:${Math.min(k, 8)}" title="${esc(C.fmtTime(x.t) + ' ' + x.title)}"></i>`; }).join('');
+    const hrs = [8, 10, 12, 14, 16, 18, 20].map(h => `<span style="left:${(h - H0) / (H1 - H0) * 100}%">${h > 12 ? h - 12 : h}</span>`).join('');
+    const h = now.getHours(), nowMark = h >= H0 && h < H1 ? `<span class="rb-now" style="left:${pos(now)}%"><em>Now</em></span>` : '';
+    if (!blocks.length && !nowMark) return '';   // nothing to show at night on an empty day
+    return `<div class="ribbon" role="img" aria-label="Your day: ${blocks.length} blocks between 7am and 9pm">${'<div class="rb-track">' + bars + nowMark + '</div>'}<div class="rb-hours" aria-hidden="true">${hrs}</div></div>`;
+  }
+  // Focus logged on an item against its effort estimate
+  function ring(it) {
+    const done = S().focusLog.filter(f => f.id === it.id).reduce((a, f) => a + f.min, 0) / 60, p = it.effort ? Math.min(1, done / it.effort) : 0;
+    return `<svg class="ring" viewBox="0 0 64 64" role="img" aria-label="${Math.round(p * 100)}% of the estimated time focused" style="--p:${p.toFixed(3)}"><circle class="trk" cx="32" cy="32" r="26"/><circle class="val" cx="32" cy="32" r="26"/></svg>`;
   }
   function capInsight(cap) {
     const over = cap.filter(c => !c.rest && c.ratio > 1);
@@ -757,8 +772,8 @@
 
   // ---------- prayer ----------
   function welcome() {
-    openSheet(`<p class="eyebrow">Welcome to Selah</p><h2>Work well. Rest well.</h2>
-      <p class="muted" style="margin-top:6px">Three quick things so Selah plans around your real life. You can change them any time in Studio.</p>
+    openSheet(`<p class="eyebrow">Welcome to Tija</p><h2>Work well. Rest well.</h2>
+      <p class="muted" style="margin-top:6px">Three quick things so Tija plans around your real life. You can change them any time in Studio.</p>
       <div class="field"><label for="wname">What should I call you?</label><input id="wname" class="input" autocomplete="given-name" placeholder="First name"></div>
       <div class="field"><label for="wrest">Your rest day</label><select id="wrest" class="input">${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => `<option value="${i}" ${i === 0 ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
       <div class="field"><label for="wfocus">Real deep-work hours in a day</label><input id="wfocus" class="input" type="number" inputmode="numeric" min="1" max="12" value="5"></div>
@@ -806,7 +821,7 @@
     phase.textContent = { idle: 'Ready', breath: 'Breathe · offer it', work: 'Focus', rest: 'Rest your eyes' }[timer.phase];
     ring.classList.toggle('breathing', timer.phase === 'breath'); ring.classList.toggle('working', timer.phase === 'work');
     btn.textContent = timer.phase === 'idle' ? 'Begin' : timer.phase === 'rest' ? 'Skip break' : timer.mode === 'flow' ? 'Take a break' : 'Running…';
-    document.title = timer.phase === 'idle' ? 'Selah' : `${clock.textContent} · ${phase.textContent}`;
+    document.title = timer.phase === 'idle' ? 'Tija' : `${clock.textContent} · ${phase.textContent}`;
   }
   function startPhase(p, mins) {
     timer.phase = p; timer.total = mins * 60; timer.startedAt = Date.now(); timer.endsAt = Date.now() + mins * 6e4;
@@ -837,7 +852,7 @@
   }
   function stopTimer(keepSound) {
     if (timer.phase === 'work') { const worked = Math.round((Date.now() - timer.startedAt) / 6e4); if (worked >= 5) logFocus(worked); }
-    clearInterval(timer.int); timer.phase = 'idle'; paintTimer(); document.title = 'Selah';
+    clearInterval(timer.int); timer.phase = 'idle'; paintTimer(); document.title = 'Tija';
     try { wakeLock?.release(); } catch {} wakeLock = null;
     if (!keepSound) setSound('off');
   }
@@ -904,7 +919,7 @@
     if ($('.lock')) return;
     let pin = '', first = '';
     const el = document.createElement('div'); el.className = 'lock';
-    const draw = (msg) => { el.innerHTML = `<div><span class="brand-mark" style="display:inline-block;width:44px;height:44px;border-radius:14px"></span><h1>${setMode ? (first ? 'Once more' : 'Choose a PIN') : 'Selah'}</h1><p class="muted">${msg || (setMode ? '4 digits' : 'Enter your PIN')}</p><div class="pin-dots">${[0, 1, 2, 3].map(i => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div><div class="pinpad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>${setMode ? '<button class="btn btn-ghost" data-k="x" style="margin-top:16px">Cancel</button>' : ''}</div>`; };
+    const draw = (msg) => { el.innerHTML = `<div><span class="brand-mark" style="width:48px;height:48px">${I.mark}</span><h1>${setMode ? (first ? 'Once more' : 'Choose a PIN') : 'Tija'}</h1><p class="muted">${msg || (setMode ? '4 digits' : 'Enter your PIN')}</p><div class="pin-dots">${[0, 1, 2, 3].map(i => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div><div class="pinpad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>${setMode ? '<button class="btn btn-ghost" data-k="x" style="margin-top:16px">Cancel</button>' : ''}</div>`; };
     draw(); document.body.appendChild(el);
     const press = async k => {
       if (k === 'x') { el.remove(); return; }

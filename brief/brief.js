@@ -1,4 +1,4 @@
-// Selah — client brief flow. Vanilla JS, no build step.
+// Tija — client brief flow. Vanilla JS, no build step.
 // Reads the question bank from window.SelahQuestions and submits via window.Selah.submitBrief().
 (function () {
   'use strict';
@@ -907,7 +907,7 @@
     const escI = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
     const studio = S.profile.studioName || 'Studio';
     const ics = [
-      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Selah//Brief//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tija//Brief//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
       'BEGIN:VEVENT',
       `UID:${code}-${d}@selah`, `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${d2}`,

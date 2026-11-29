@@ -1,4 +1,4 @@
-// Selah API client. Talks to the Apps Script backend (see docs/CONTRACT.md).
+// Tija API client. Talks to the Apps Script backend (see docs/CONTRACT.md).
 // With no API_URL it falls back to a local demo store so every screen works offline.
 (function () {
   const cfg = window.SELAH_CONFIG || {};

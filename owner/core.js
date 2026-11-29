@@ -1,4 +1,4 @@
-// Selah core: state, dates, priority, capacity, quick-add parsing, rhythms. No DOM here.
+// Tija core: state, dates, priority, capacity, quick-add parsing, rhythms. No DOM here.
 (function () {
   const DAY = 864e5;
   const pad = n => String(n).padStart(2, '0');

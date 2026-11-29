@@ -1,4 +1,4 @@
-/* Selah design tokens — shared by owner app, brief and tracker.
+/* Tija design tokens — shared by owner app, brief and tracker.
    Calm, editorial, warm luminous colour. The owner's type system:
    Geist Serif (display) + Plus Jakarta Sans (UI) + the Geist family (Geist, Geist Mono for figures). */
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
@@ -9,26 +9,17 @@
 @font-face { font-family: 'Geist Pixel'; src: url('../fonts/GeistPixel-Square.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 
 :root {
-  /* Ocean breath: sea air, teal, sea glass, sand. Calm, airy, all text ≥4.5:1 */
-  --bg: #EEF4F3;
-  --bg-2: #E2ECEA;
-  --card: #FFFFFF;
-  --card-2: #F6FAF9;
-  --ink: #172322;
-  --ink-2: #2E3D3B;
-  --muted: #55686A;
-  --line: #D6E3E0;
-  --ember: #3F8682;      /* primary: teal (name kept for compatibility) */
-  --gold: #E3C48E;       /* prayer, highlight: warm sand */
-  --sage: #5FA88A;       /* done, rest */
-  --sky: #5B8FC2;        /* focus */
-  --plum: #8A7BC4;       /* review */
-  --rose: #D9675B;       /* overdue: soft coral, never alarm red */
-  --ember-ink: #276662; --sage-ink: #2D6A53; --rose-ink: #B0453B; --plum-ink: #5B4D9E; --sky-ink: #2D5D8C; --gold-ink: #735518;
-  --on-accent: #FFFFFF;
-  --btn-accent: #2F7A76;
-  --glow: radial-gradient(120% 90% at 85% 0%, rgba(166,210,203,.55), rgba(63,134,130,.16) 45%, transparent 72%);
-  --shadow: 0 1px 0 rgba(28,24,20,.04), 0 8px 30px -12px rgba(28,24,20,.18);
+  /* Deep water: dark first, luminous teal on deep sea, warm sand for "now". All text >=4.5:1.
+     --ember keeps its name for compatibility; it is the teal accent. */
+  --bg: #0C1514; --bg-2: #111C1B; --card: #142120; --card-2: #1A2928;
+  --ink: #E6F1EF; --ink-2: #C3D5D2; --muted: #8DA3A0; --line: #243533;
+  --ember: #6FC1B8; --gold: #E8CD98; --sage: #78C3A2; --sky: #86B4E3; --plum: #B2A5EA; --rose: #F08A7E;
+  --ember-ink: #8FD3CB; --sage-ink: #86CDAE; --rose-ink: #F29488; --plum-ink: #B9ADF0; --sky-ink: #93BCE8; --gold-ink: #E8CD98;
+  --on-accent: #0C1514; --btn-accent: #6FC1B8;
+  --glow: radial-gradient(90% 70% at 88% -6%, rgba(63,134,130,.55), rgba(111,193,184,.14) 42%, transparent 70%);
+  --shadow: 0 1px 0 rgba(0,0,0,.3), 0 10px 40px -14px rgba(0,0,0,.7);
+  --glass-edge: rgba(255,255,255,.10);
+  color-scheme: dark;
   --r-s: 10px; --r-m: 16px; --r-l: 24px; --r-xl: 32px;
   --f-display: 'Geist Serif', 'Iowan Old Style', Georgia, serif;
   --f-ui: 'Plus Jakarta Sans', 'Geist', ui-sans-serif, system-ui, sans-serif;
@@ -38,29 +29,18 @@
   --ease: cubic-bezier(.2,.8,.2,1);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
+}
+/* Shallow water: the old Ocean breath light palette, kept for data-theme="light" */
+:root[data-theme="light"] {
+  --bg: #EEF4F3; --bg-2: #E2ECEA; --card: #FFFFFF; --card-2: #F6FAF9;
+  --ink: #172322; --ink-2: #2E3D3B; --muted: #55686A; --line: #D6E3E0;
+  --ember: #3F8682; --gold: #E3C48E; --sage: #5FA88A; --sky: #5B8FC2; --plum: #8A7BC4; --rose: #D9675B;
+  --ember-ink: #276662; --sage-ink: #2D6A53; --rose-ink: #B0453B; --plum-ink: #5B4D9E; --sky-ink: #2D5D8C; --gold-ink: #735518;
+  --on-accent: #FFFFFF; --btn-accent: #2F7A76;
+  --glow: radial-gradient(120% 90% at 85% 0%, rgba(166,210,203,.55), rgba(63,134,130,.16) 45%, transparent 72%);
+  --shadow: 0 1px 0 rgba(28,24,20,.04), 0 8px 30px -12px rgba(28,24,20,.18);
+  --glass-edge: rgba(23,35,34,.08);
   color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0C1514; --bg-2: #111C1B; --card: #142120; --card-2: #1A2928;
-    --ink: #E6F1EF; --ink-2: #C3D5D2; --muted: #8DA3A0; --line: #243533;
-    --ember: #6FC1B8; --gold: #E8CD98; --sage: #78C3A2; --sky: #86B4E3; --plum: #B2A5EA; --rose: #F08A7E;
-    --ember-ink: #8FD3CB; --sage-ink: #86CDAE; --rose-ink: #F29488; --plum-ink: #B9ADF0; --sky-ink: #93BCE8; --gold-ink: #E8CD98;
-    --on-accent: #0C1514; --btn-accent: #6FC1B8;
-    --glow: radial-gradient(120% 90% at 85% 0%, rgba(111,193,184,.26), rgba(166,210,203,.08) 45%, transparent 72%);
-    --shadow: 0 1px 0 rgba(0,0,0,.3), 0 10px 40px -14px rgba(0,0,0,.7);
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0C1514; --bg-2: #111C1B; --card: #142120; --card-2: #1A2928;
-    --ink: #E6F1EF; --ink-2: #C3D5D2; --muted: #8DA3A0; --line: #243533;
-    --ember: #6FC1B8; --gold: #E8CD98; --sage: #78C3A2; --sky: #86B4E3; --plum: #B2A5EA; --rose: #F08A7E;
-    --ember-ink: #8FD3CB; --sage-ink: #86CDAE; --rose-ink: #F29488; --plum-ink: #B9ADF0; --sky-ink: #93BCE8; --gold-ink: #E8CD98;
-    --on-accent: #0C1514; --btn-accent: #6FC1B8;
-    --glow: radial-gradient(120% 90% at 85% 0%, rgba(111,193,184,.26), rgba(166,210,203,.08) 45%, transparent 72%);
-  --shadow: 0 1px 0 rgba(0,0,0,.3), 0 10px 40px -14px rgba(0,0,0,.7);
-  color-scheme: dark;
 }
 
 *, *::before, *::after { box-sizing: border-box; }

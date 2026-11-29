@@ -1,12 +1,12 @@
 {
-  "name": "Selah",
-  "short_name": "Selah",
-  "description": "Deadlines, focus, prayer and rest in one calm place.",
+  "name": "Tija",
+  "short_name": "Tija",
+  "description": "Your design studio in one calm place: briefs, deadlines, focus and planning.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#EEF4F3",
-  "theme_color": "#EEF4F3",
+  "background_color": "#0C1514",
+  "theme_color": "#0C1514",
   "orientation": "portrait",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
