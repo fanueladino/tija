@@ -305,3 +305,10 @@ mark.sweep { background: none; color: inherit; }
 .tide-mini { display: inline-flex; gap: 2px; margin-left: auto; }
 .tide-mini button { width: 36px; height: 36px; border: 0; background: none; font-size: 1.15rem; border-radius: 50%; }
 .tide-mini button:active { transform: scale(.9); }
+
+/* compact brief-link pills */
+.links-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.link-pill { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--card-2); font-weight: 600; text-align: left; transition: transform .35s var(--spring), background .2s; }
+.link-pill span { color: var(--ember-ink); }
+.link-pill:active { transform: scale(.96); }
+@media (hover: hover) { .link-pill:hover { background: color-mix(in srgb, var(--ember) 10%, var(--card-2)); } }

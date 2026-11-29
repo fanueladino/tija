@@ -241,10 +241,10 @@
           <div class="grid">
             <section class="card pad">
               <p class="eyebrow">Rest</p>
-              <p class="display" style="font-size:1.875rem;margin:8px 0 4px">${rr.daysSinceRest === 0 ? 'Rested recently.' : `${rr.daysSinceRest} day${rr.daysSinceRest > 1 ? 's' : ''} since full rest.`}</p>
-              <p class="muted" style="margin:0 0 12px;font-size:0.875rem">${rr.focusHoursWeek}h focused in 7 days (rhythm: ${rr.weekCap}h). ${rr.debt > 30 ? 'You’re running on reserve. Protect your next rest day.' : 'You’re in a healthy rhythm.'}</p>
+              <p class="display" style="font-size:1.875rem;margin:8px 0 4px">${rr.daysSinceRest === 0 ? 'Rested.' : `${rr.daysSinceRest} day${rr.daysSinceRest > 1 ? 's' : ''} since rest`}</p>
+              <p class="muted" style="margin:0 0 12px;font-size:.875rem">${rr.focusHoursWeek}h deep work this week</p>
               <div class="meter" aria-label="Rest debt"><i style="width:${Math.min(100, rr.debt)}%"></i></div>
-              <p class="muted" style="font-size:0.8125rem;margin:12px 0 0">Coming rest: ${upcomingRest.map(c => `<b>${c.date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</b> (${esc(c.rest)})`).join(', ') || 'none in 14 days — add one.'}</p>
+              
               <button class="btn" style="margin-top:12px;width:100%" data-act="rested">I rested today</button>
             </section>
             <section class="card">
@@ -263,21 +263,21 @@
 
     more() {
       const st = S(), base = location.href.replace(/[^/]*$/, '');
-      const links = [['church', 'Church'], ['youversion', 'YouVersion staff'], ['logo', 'Logo'], ['business', 'Business'], ['event', 'Event'], ['social', 'Social media'], ['print', 'Print'], ['video', 'Video'], ['', 'Let them choose']];
+      const links = [['church', 'Church'], ['youversion', 'YouVersion'], ['logo', 'Logo'], ['business', 'Business'], ['event', 'Event'], ['social', 'Social'], ['print', 'Print'], ['video', 'Video'], ['', 'Any']];
       return `
         <div class="section-h" style="margin-top:0"><h2 style="font-size:2.5rem">Studio</h2></div>
         <div class="grid grid-2">
           <div class="grid">
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Brief links</p></div>
-              <div class="links-grid">${links.map(([k, l]) => `<button class="link-card" data-share="${base}brief.html${k ? '?type=' + k : ''}" data-label="${l}"><b>${l}</b><small>Copy or share</small></button>`).join('')}</div>
-              <div class="pad" style="padding-top:0"><button class="btn" style="width:100%" data-act="org-link">Make a link for a specific client…</button></div>
+              <div class="links-grid">${links.map(([k, l]) => `<button class="link-pill" data-share="${base}brief.html${k ? '?type=' + k : ''}" data-label="${l}">${l}<span aria-hidden="true">↗</span></button>`).join('')}</div>
+              <div class="pad" style="padding-top:0"><button class="btn" style="width:100%" data-act="org-link">+ For a specific client</button></div>
             </section>
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Connections</p></div>
               <div class="set-group">
-                <div class="set-row"><div class="l"><b>Google backend</b></div><button class="btn" data-act="connect">${API.isDemo() ? 'Connect' : 'Edit'}</button></div>
-                <div class="set-row"><div class="l"><b>Phone & Mac calendar</b></div><button class="btn" data-act="ics" ${API.isDemo() ? 'disabled' : ''}>Copy feed</button></div>
+                <div class="set-row"><div class="l"><b>Google</b></div><button class="btn" data-act="connect">${API.isDemo() ? 'Connect' : 'Edit'}</button></div>
+                <div class="set-row"><div class="l"><b>Calendar feed</b></div><button class="btn" data-act="ics" ${API.isDemo() ? 'disabled' : ''}>Copy</button></div>
                 <div class="set-row"><div class="l"><b>Notifications</b></div><button class="switch" role="switch" aria-checked="${st.settings.notify}" data-toggle="notify" aria-label="Notifications"></button></div>
               </div>
             </section>
@@ -286,10 +286,10 @@
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">You</p></div>
               <div class="set-group">
-                <div class="set-row"><div class="l"><b>Your first name</b></div><input class="input" style="width:150px" data-setting="name" value="${esc(st.settings.name)}" aria-label="First name"></div>
-                <div class="set-row"><div class="l"><b>Focus hours a day</b></div><input class="input" type="number" min="1" max="12" style="width:84px" data-setting="focusHours" value="${st.settings.focusHours}" aria-label="Focus hours"></div>
-                <div class="set-row"><div class="l"><b>Sabbath / rest day</b></div><select class="input" style="width:140px" data-setting="restDay" aria-label="Rest day">${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => `<option value="${i}" ${+st.settings.restDay === i ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
-                <div class="set-row"><div class="l"><b>Safety buffer</b></div><input class="input" type="number" min="0" max="5" style="width:84px" data-setting="bufferDays" value="${st.settings.bufferDays}" aria-label="Buffer days"></div>
+                <div class="set-row"><div class="l"><b>Name</b></div><input class="input" style="width:150px" data-setting="name" value="${esc(st.settings.name)}" aria-label="First name"></div>
+                <div class="set-row"><div class="l"><b>Deep-work hours</b></div><input class="input" type="number" min="1" max="12" style="width:84px" data-setting="focusHours" value="${st.settings.focusHours}" aria-label="Focus hours"></div>
+                <div class="set-row"><div class="l"><b>Rest day</b></div><select class="input" style="width:140px" data-setting="restDay" aria-label="Rest day">${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => `<option value="${i}" ${+st.settings.restDay === i ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
+                <div class="set-row"><div class="l"><b>Buffer days</b></div><input class="input" type="number" min="0" max="5" style="width:84px" data-setting="bufferDays" value="${st.settings.bufferDays}" aria-label="Buffer days"></div>
                 <div class="set-row"><div class="l"><b>App lock</b></div><button class="btn" data-act="pin">${st.settings.pinHash ? 'Change' : 'Set PIN'}</button></div>
               </div>
             </section>
@@ -323,7 +323,7 @@
   function rowItem(i) {
     return `<button class="row-item" data-open="${esc(i.id)}">
       <span class="prio ${i.done ? '' : 'p' + i.p}" aria-label="${i.done ? 'Done' : 'Priority ' + i.p}">${i.done ? '✓' : 'P' + i.p}</span>
-      <span><span class="t">${esc(i.title)}</span><span class="m"><span class="src src-${i.source}" aria-hidden="true"></span>${esc(i.who)}${LOUD.has(i.status) ? statusChip(i) : ''}</span></span>
+      <span><span class="t">${esc(i.title)}</span><span class="m"><span class="src src-${i.source}" aria-hidden="true"></span>${esc(i.who)}${LOUD.has(i.status) && !(i.status === 'new' && i.source !== 'client') ? statusChip(i) : ''}</span></span>
       <span class="due ${dueCls(i)}">${C.fmtDue(i.due)}</span></button>`;
   }
   function summaryLine(over, today, pct) {
@@ -339,7 +339,7 @@
   }
   function todayTimeline() {
     const st = S(), now = new Date(), k = C.iso(now), list = [];
-    for (const e of st.events) if (!e.allDay && C.iso(new Date(e.start)) === k) list.push({ t: new Date(e.start), end: new Date(e.end), title: e.title, sub: e.calendar, kind: e.kind });
+    for (const e of st.events) if (!e.allDay && C.iso(new Date(e.start)) === k) list.push({ t: new Date(e.start), end: new Date(e.end), title: e.title, sub: '', kind: e.kind });
     if (st.settings.bellsOn) for (const b of C.BELLS) { const [h, m] = st.settings.bells[b.id].split(':'); const t = new Date(); t.setHours(+h, +m, 0, 0); list.push({ t, end: new Date(t.getTime() + 5 * 6e4), title: b.label, sub: '', kind: 'prayer' }); }
     for (const f of st.focusLog.filter(f => f.at.slice(0, 10) === k)) list.push({ t: new Date(new Date(f.at).getTime() - f.min * 6e4), end: new Date(f.at), title: `Focused ${f.min} min`, sub: f.title || '', kind: 'work' });
     list.sort((a, b) => a.t - b.t);
@@ -353,10 +353,10 @@
   }
   function capInsight(cap) {
     const over = cap.filter(c => !c.rest && c.ratio > 1);
-    if (!over.length) return `<p style="margin:0;font-size:0.875rem">You have margin across the next two weeks. <span class="muted">Margin is where good ideas live.</span></p>`;
-    const first = over[0];
-    return `<p style="margin:0;font-size:0.875rem"><b>${first.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric' })}</b> is over capacity (${first.load.toFixed(1)}h of ${first.cap.toFixed(1)}h). ${over.length > 1 ? `${over.length - 1} more day${over.length > 2 ? 's' : ''} too. ` : ''}Start the biggest piece earlier, or move something.</p>`;
+    if (!over.length) return `<p style="margin:0;font-size:.9375rem">Room to breathe.</p>`;
+    return `<p style="margin:0;font-size:.9375rem"><b>${over[0].date.toLocaleDateString(undefined, { weekday: 'long' })}</b> is overfull${over.length > 1 ? ` (+${over.length - 1} more)` : ''}. Start early or move something.</p>`;
   }
+
   function sayNoCard(top) {
     const cand = [...top].reverse().find(i => i.source === 'client' && i.status !== 'review' && i.ref.contact);
     if (!cand) return `<p class="muted" style="font-size:0.8125rem;margin:10px 0 0">You’re over capacity. Consider moving a personal task.</p>`;
@@ -419,13 +419,13 @@
   function weekPlanCard() {
     const { days, atRisk } = C.plan(7), pat = C.patterns();
     return `<section class="card"><div class="pad" style="padding-bottom:0"><p class="eyebrow">Your week</p></div>
-      ${atRisk.length ? `<div class="pad" style="padding-bottom:0"><p style="margin:0;font-size:0.875rem;color:var(--rose-ink)"><b>At risk:</b> ${atRisk.map(a => `${esc(a.title)} (${a.short}h short)`).join(', ')}. Move a date, cut scope, or ask for help.</p></div>` : ''}
+      ${atRisk.length ? `<div class="pad" style="padding-bottom:0"><p style="margin:0;font-size:0.875rem;color:var(--rose-ink)"><b>At risk:</b> ${atRisk.map(a => esc(a.title)).join(', ')}</p></div>` : ''}
       <div class="pad" style="display:grid;gap:12px">${days.map((d, i) => `<div><p style="margin:0 0 4px;font-weight:600;font-size:0.875rem">${i === 0 ? 'Today' : d.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric' })} ${d.rest ? `<span class="chip" style="background:color-mix(in srgb,var(--sage) 22%,transparent);color:var(--sage-ink)">${esc(d.rest)}</span>` : `<span class="muted num" style="font-weight:400;font-size:0.75rem">${(d.cap - d.free).toFixed(1)}/${d.cap.toFixed(1)}h</span>`}</p>${d.blocks.map(b => `<button class="chip" data-open="${esc(b.id)}" style="margin:2px 4px 2px 0;border:0;min-height:30px"><span class="src src-${b.source}"></span>${esc(b.title.length > 34 ? b.title.slice(0, 32) + '…' : b.title)} · ${b.hrs}h</button>`).join('') || (d.rest ? '' : '<span class="muted" style="font-size:0.8125rem">Open space</span>')}</div>`).join('')}</div>
       ${pat ? `<div class="pad" style="padding-top:0"><p style="margin:0;font-size:0.875rem">You focus best around <b>${pat.bestStart}:00–${pat.bestEnd}:00</b> (${pat.share}% of deep work). Guard that window.</p></div>` : ''}</section>`;
   }
   function radarCard() {
     const r = C.seasons(75).slice(0, 4); if (!r.length) return '';
-    return `<section class="card pad"><p class="eyebrow">Seasonal radar</p>${r.map(x => `<div style="display:flex;justify-content:space-between;gap:10px;margin-top:10px"><div><b style="font-weight:600">${esc(x.name)}</b><div class="muted" style="font-size:0.8125rem">${esc(x.hint)}${x.days === 0 || !x.startBy ? '' : C.daysUntil(x.startBy) >= 0 ? ` · start by ${C.fmtDue(x.startBy)}` : ' · <span style="color:var(--ember-ink)">design window open now</span>'}</div></div><span class="due num">${x.days === 0 ? 'Today' : 'in ' + x.days + 'd'}</span></div>`).join('')}</section>`;
+    return `<section class="card pad"><p class="eyebrow">Seasonal radar</p>${r.map(x => `<div style="display:flex;justify-content:space-between;gap:10px;margin-top:10px"><div><b style="font-weight:600">${esc(x.name)}</b><div class="muted" style="font-size:0.8125rem">${x.days === 0 || !x.startBy ? '' : C.daysUntil(x.startBy) >= 0 ? `Start by ${C.fmtDue(x.startBy)}` : '<span style="color:var(--ember-ink)">Start now</span>'}</div></div><span class="due num">${x.days === 0 ? 'Today' : 'in ' + x.days + 'd'}</span></div>`).join('')}</section>`;
   }
   function speakBriefing() {
     if (!('speechSynthesis' in window)) { toast('Speech isn’t available here'); return; }
