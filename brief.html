@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Start a design brief</title>
+  <meta name="description" content="Tell your designer what you need — one question at a time.">
+  <meta name="theme-color" content="#F6F1E8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#110F0D" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="brief/brief.css">
+  <script src="shared/config.js" defer></script>
+  <script src="shared/api.js" defer></script>
+  <script src="brief/questions.js" defer></script>
+  <script src="brief/brief.js" defer></script>
+</head>
+<body class="brief-page">
+  <a class="skip" href="#stage">Skip to the question</a>
+  <div class="shell">
+    <div class="col-main">
+      <header class="top">
+        <div class="brand">
+          <span class="brand-name" id="studio-name">Studio</span>
+          <span class="brand-for" id="brand-for" hidden></span>
+        </div>
+        <div class="top-meta">
+          <span class="step-count mono" id="step-count" aria-hidden="true"></span>
+          <button class="ring-btn" id="ring-mobile" type="button" aria-label="Brief strength" hidden>
+            <svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-track" cx="18" cy="18" r="15"/><circle class="ring-fill" cx="18" cy="18" r="15" pathLength="100"/></svg>
+            <span class="ring-num mono" data-ring-num>0</span>
+          </button>
+        </div>
+        <div class="progress" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress"><span id="progress-fill"></span></div>
+      </header>
+
+      <main id="stage" class="stage" tabindex="-1" aria-live="off">
+        <div class="boot" aria-hidden="true"><span></span></div>
+      </main>
+
+      <footer class="nav" id="nav" hidden>
+        <button class="btn nav-back" id="btn-back" type="button" aria-label="Back">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="btn btn-primary nav-next" id="btn-next" type="button">Continue</button>
+        <span class="enter-hint" id="enter-hint" aria-hidden="true">or press <kbd>Enter</kbd></span>
+      </footer>
+    </div>
+
+    <aside class="docket" id="docket" aria-label="Your brief so far">
+      <div class="docket-inner">
+        <div class="docket-head">
+          <div>
+            <p class="eyebrow">The brief</p>
+            <h2 class="docket-title" id="docket-title">Untitled request</h2>
+          </div>
+          <div class="ring-lg" aria-hidden="true">
+            <svg class="ring" viewBox="0 0 36 36"><circle class="ring-track" cx="18" cy="18" r="15"/><circle class="ring-fill" cx="18" cy="18" r="15" pathLength="100"/></svg>
+            <span class="ring-num mono" data-ring-num>0</span>
+          </div>
+        </div>
+        <p class="docket-hint" id="docket-hint">Answers appear here as you go.</p>
+        <dl class="docket-list" id="docket-list"></dl>
+      </div>
+    </aside>
+  </div>
+
+  <div class="sr-only" aria-live="polite" id="live"></div>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Privacy notice</title>
+  <meta name="description" content="How your details are handled when you send a design brief.">
+  <meta name="theme-color" content="#F6F1E8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#110F0D" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="brief/brief.css">
+  <script src="shared/config.js" defer></script>
+  <script src="shared/api.js" defer></script>
+</head>
+<body class="legal-page">
+  <main class="legal">
+    <a class="back" href="brief.html">← Back to the brief</a>
+    <p class="eyebrow" style="margin-top:18px"><span class="dot" aria-hidden="true"></span>Privacy notice</p>
+    <h1>Your brief, your details, handled with care.</h1>
+    <p class="lede">This explains what happens to the information you share when you send a design request to <strong data-studio>the studio</strong>, in plain English, under Kenya’s Data Protection Act, 2019.</p>
+    <p class="updated">Last updated 29 November 2026</p>
+
+    <h2>Who is responsible</h2>
+    <p><span data-studio>The studio</span> is an independent designer. The designer decides how your information is used and is responsible for it (the “data controller”). To reach the designer, reply to your confirmation email or use the email or WhatsApp number you were given with the brief link.</p>
+
+    <h2>What is collected</h2>
+    <ul>
+      <li><strong>Contact details:</strong> your name, email address, and if you choose, WhatsApp number, organisation and role.</li>
+      <li><strong>Your brief:</strong> your answers, due date, budget range if you give one, and any links you paste (for example to Drive, Dropbox or Pinterest).</li>
+      <li><strong>Job updates:</strong> the status of your request, dates it changed, and the link to your finished files.</li>
+    </ul>
+    <p>Nothing else is collected: no tracking cookies, no advertising tools, no location. Please don’t include sensitive details (health, finances, ID numbers) in a brief; they aren’t needed.</p>
+
+    <h2>Why, and on what basis</h2>
+    <table>
+      <tr><th scope="row">To understand and do the work</th><td>Your consent when you tick the box, and to take steps towards and carry out an agreement with you (Data Protection Act, s.30).</td></tr>
+      <tr><th scope="row">To contact you about this job</th><td>Questions, drafts for review, delivery of files.</td></tr>
+      <tr><th scope="row">To keep basic records</th><td>So past work and agreements can be checked later.</td></tr>
+    </table>
+    <p>Your details are never sold, never rented and never used for marketing unless you separately say yes to it.</p>
+
+    <h2>Where it is kept</h2>
+    <p>Your brief is stored in the designer’s own Google account (Google Sheets and Drive), protected by the account’s password and two-step sign-in. Google acts as a service provider and may store data on servers outside Kenya, under its own security and data protection safeguards. By ticking the consent box you agree to this storage.</p>
+    <p>While you are filling in the form, your unfinished draft is saved only in your own browser so you can come back to it. It is cleared when you send the brief, and you can clear it any time by clearing your browser’s site data.</p>
+
+    <h2>How long it is kept</h2>
+    <p>For <strong>24 months after your job closes</strong>, then deleted. If the law requires something to be kept longer (for example invoices for tax), only that part is kept, for only as long as required.</p>
+
+    <h2>Your rights</h2>
+    <p>Under the Data Protection Act you can:</p>
+    <ul>
+      <li><strong>Ask for a copy</strong> of what is held about you.</li>
+      <li><strong>Correct</strong> anything that is wrong or out of date.</li>
+      <li><strong>Ask for deletion</strong> of your information.</li>
+      <li><strong>Object</strong> to or limit how it is used.</li>
+      <li><strong>Withdraw your consent</strong> at any time. This doesn’t affect anything done before you withdrew, and it may mean the job can’t continue.</li>
+    </ul>
+    <p>To use any of these, contact the designer as described above. Requests are answered promptly and free of charge (copies within 7 days; corrections and deletions within 14 days). If you’re unhappy with the response, you can complain to the Office of the Data Protection Commissioner (ODPC), Kenya, at odpc.go.ke.</p>
+
+    <h2>Is it required?</h2>
+    <p>Sending a brief is voluntary. Your name and email are needed so the designer can reply; everything else is optional. Without them the request can’t be handled.</p>
+
+    <h2>Under 18?</h2>
+    <p>Please ask a parent or guardian to send the brief for you.</p>
+
+    <h2>Changes</h2>
+    <p>If this notice changes in a way that affects you, the new version will be posted here with a new date.</p>
+  </main>
+  <script>
+    document.addEventListener('DOMContentLoaded', async function () {
+      try {
+        var p = window.Selah && await window.Selah.profile();
+        var name = p && p.studioName && p.studioName !== 'Studio' ? p.studioName : '';
+        if (name) document.querySelectorAll('[data-studio]').forEach(function (el, i) { el.textContent = name; });
+        if (name) document.title = 'Privacy · ' + name;
+      } catch (e) {}
+    });
+  </script>
+</body>
+</html>
