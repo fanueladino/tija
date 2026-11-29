@@ -8,12 +8,12 @@
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
   const STAGES = ['new', 'accepted', 'in_progress', 'review', 'delivered'];
   const NOTES = {
-    new: 'Your brief has arrived and is waiting to be read.',
-    accepted: 'It has a slot on the calendar.',
-    in_progress: 'Design work is under way.',
-    review: 'A draft is ready — look out for a message to review it.',
-    revisions: 'Your feedback is being worked in.',
-    delivered: 'Final files are ready for you.'
+    new: 'Arrived safely.',
+    accepted: 'On the calendar.',
+    in_progress: 'Being designed.',
+    review: 'Draft on its way to you.',
+    revisions: 'Working in your feedback.',
+    delivered: 'Your files are ready.'
   };
   const CODE_RE = /^[A-Z0-9]{6}$/;
   const fmtDate = iso => {
@@ -48,6 +48,7 @@
     try {
       const t = await API.track(code);
       render(code, t);
+      $('#main').classList.add('has-result');
       const u = new URL(location.href); u.searchParams.set('code', code); history.replaceState(null, '', u);
       const recent = (store.get(RECENT_KEY) || []).filter(x => x.code !== code);
       recent.unshift({ code, title: t.title, at: new Date().toISOString() });
@@ -92,7 +93,6 @@
       <div class="t-meta">
         <span>Status <b>${esc(statusLabel)}</b></span>
         ${t.due ? `<span>Due <b>${esc(fmtDate(t.due))}</b></span>` : ''}
-        ${t.updatedAt ? `<span>Updated <b>${esc(fmtWhen(t.updatedAt))}</b></span>` : ''}
       </div>
       <ol class="timeline" aria-label="Progress">${items}</ol>
       ${link ? `<div class="t-deliver"><a class="btn btn-ember" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open your files</a></div>` : ''}
@@ -107,4 +107,6 @@
     if (code) { input.value = code.toUpperCase().slice(0, 6); lookup(code); }
   }
   boot();
+  // once a request is showing, hide the code entry; one tap brings it back
+  document.addEventListener('click', e => { if (e.target.closest('#t-another')) { $('#main').classList.remove('has-result'); $('#code').value = ''; $('#code').focus(); } });
 })();

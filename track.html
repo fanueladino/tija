@@ -13,6 +13,7 @@
   <script src="shared/config.js" defer></script>
   <script src="shared/api.js" defer></script>
   <script src="brief/track.js" defer></script>
+<style>.has-result .q-help,.has-result .track-form,.has-result .recent{display:none}.t-another{display:none;background:none;border:0;color:var(--muted);text-decoration:underline;padding:8px 0;min-height:44px;font:inherit}.has-result .t-another{display:inline-block}</style>
 </head>
 <body class="track-page">
   <header class="top">
@@ -22,7 +23,7 @@
   <main class="track-wrap" id="main">
     <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Tracker</p>
     <h1 class="q-title" id="t-heading" tabindex="-1">Where’s my design?</h1>
-    <p class="q-help">Enter the 6-character code you got when you sent your brief.</p>
+    <p class="q-help">Your 6-character code.</p>
 
     <form class="track-form" id="track-form" novalidate>
       <div>
@@ -33,10 +34,11 @@
     </form>
     <div class="recent" id="recent" aria-label="Recent codes on this device"></div>
     <p class="t-err" id="t-err" role="alert" hidden></p>
+    <button class="t-another" id="t-another" type="button">Track another</button>
 
     <section id="result" aria-live="polite"></section>
 
-    <p class="t-foot">Codes are not case-sensitive. Lost yours? Reply to the confirmation email or message your designer. · <a href="privacy.html">Privacy</a></p>
+    <p class="t-foot">Lost your code? Message your designer. · <a href="privacy.html">Privacy</a></p>
   </main>
 </body>
 </html>

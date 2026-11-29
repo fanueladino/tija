@@ -197,7 +197,7 @@ textarea.input { min-height: 110px; resize: vertical; }
 .links-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 16px; }
 .link-card { padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--card-2); text-align: left; display: grid; gap: 4px; }
 .link-card b { font-weight: 600; } .link-card small { color: var(--muted); font-size: 0.75rem; }
-.demo-banner { font-size: 0.8125rem; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--gold) 22%, var(--card)); border: 1px solid color-mix(in srgb, var(--gold) 50%, var(--line)); margin-bottom: 14px; }
+.demo-banner { font-size: 0.8125rem; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--ember) 9%, var(--card)); border: 1px solid color-mix(in srgb, var(--ember) 25%, var(--line)); margin-bottom: 14px; }
 .demo-banner button { background: none; border: 0; text-decoration: underline; font-weight: 600; padding: 0 4px; }
 
 /* ============ Motion — Apple-style: spring curves, staggered reveals, morphing nav, all optional ============ */

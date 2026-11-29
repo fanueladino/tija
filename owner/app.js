@@ -551,8 +551,8 @@
     if (j.source === 'personal') { setJobStatus(j, 'delivered'); closeSheet(); celebrate(j.title); return; }
     const first = (j.contact?.name || '').split(' ')[0] || 'there';
     openSheet(`
-      <p class="eyebrow">Deliver</p><h2>Send it home</h2>
-      <div class="field"><label for="dlink">Dropbox / Drive link</label><input id="dlink" class="input" type="url" inputmode="url" placeholder="https://www.dropbox.com/…" value="${esc(j.link || '')}" autofocus></div>
+      <h2>Deliver</h2>
+      <div class="field"><label for="dlink">Files link</label><input id="dlink" class="input" type="url" inputmode="url" placeholder="https://www.dropbox.com/…" value="${esc(j.link || '')}" autofocus></div>
       <div class="field"><label for="dmsg">Message</label><textarea id="dmsg" class="input" style="min-height:170px">${esc(C.message('deliver', j))}</textarea></div>
       <div class="actions"><button class="btn btn-ember" data-act="deliver-go" data-id="${esc(id)}">Mark done & send</button></div>
       <p class="muted" style="font-size:0.8125rem;margin-top:10px">${j.contact?.email && isWork(j.contact.email) ? 'Opens your work Outlook, then SMS/WhatsApp.' : j.contact?.email && !API.isDemo() ? 'Emails from Gmail, then SMS/WhatsApp.' : 'Then SMS/WhatsApp.'}</p>`, 'deliver');
@@ -608,12 +608,12 @@
 
   function openQuickAdd() {
     openSheet(`
-      <p class="eyebrow">Quick add</p><h2>What’s on your plate?</h2>
-      <div class="field"><label for="qa" class="sr-only">Describe the task</label><input id="qa" class="input" placeholder="e.g. Easter poster for Grace Church fri rush 3h" autocomplete="off" autofocus></div>
+      <h2>Add</h2>
+      <div class="field"><label for="qa" class="sr-only">Describe the task</label><input id="qa" class="input" placeholder="Poster for Grace fri rush 3h" autocomplete="off" autofocus></div>
       <div class="parse-preview" id="qprev" aria-live="polite"></div>
       <div class="field"><label for="qsrc">Type</label><select id="qsrc" class="input"><option value="personal">Personal task</option><option value="client">Client job</option></select></div>
       <div class="actions"><button class="btn btn-ember" data-act="qa-save">Add</button></div>
-      <p class="muted" style="font-size:0.75rem">Understands: today, tomorrow, fri, in 3 days, 12/12 · rush, soon · 2h, 30m · “for Client Name”.</p>`, 'quick');
+      `, 'quick');
     const q = $('#qa'), prev = $('#qprev');
     q.addEventListener('input', () => {
       const p = C.parseQuick(q.value);
