@@ -38,6 +38,7 @@
     if (S().settings.pinHash) lock();
     document.addEventListener('visibilitychange', () => { if (document.hidden) S()._hiddenAt = Date.now(); else { if (S().settings.pinHash && S()._hiddenAt && Date.now() - S()._hiddenAt > S().settings.lockAfterMin * 6e4) lock(); tick(); } });
     setInterval(tick, 30e3); tick();
+    addEventListener('scroll', () => $('.compact-bar')?.classList.toggle('on', scrollY > 90), { passive: true });
     sync(true);
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
     window.addEventListener('keydown', e => { if (e.key === 'Escape') { $('.prayer')?.remove(); if (sheetOpen) closeSheet(); } if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); openQuickAdd(); } });
@@ -100,7 +101,8 @@
         ${navBtn('today', 'Today')}${navBtn('work', 'Work')}${navBtn('focus', 'Focus')}${navBtn('rhythm', 'Rhythm')}${navBtn('more', 'Studio')}
       </nav>
       ${view !== 'focus' ? `<button class="fab" data-act="quick" aria-label="Quick add (Ctrl K)">${I.plus}</button>` : ''}
-      <div class="toasts" aria-live="polite"></div>`;
+      <div class="toasts" aria-live="polite"></div>
+      <div class="compact-bar" aria-hidden="true">${{ today: 'Today', work: 'Work', focus: 'Focus', rhythm: 'Rhythm', more: 'Studio' }[view]}</div>`;
     paintSync();
     if (view === 'focus') paintTimer();
     choreograph(entering);
@@ -125,7 +127,7 @@
   function go(v) {
     let ran = false; const fn = () => { if (ran) return; ran = true; view = v; closeSheet(true); render(); window.scrollTo({ top: 0 }); };
     if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return fn();
-    const t = document.startViewTransition(fn); setTimeout(() => { if (!ran) { t.skipTransition?.(); fn(); } }, 400);   // never let a stalled transition block navigation
+    const t = document.startViewTransition(fn); [t.ready, t.finished, t.updateCallbackDone].forEach(p => p?.catch(() => {})); setTimeout(() => { if (!ran) { t.skipTransition?.(); fn(); } }, 400);   // never let a stalled transition block navigation
   }
   const navBtn = (v, l) => `<button data-nav="${v}" ${view === v ? 'aria-current="page"' : ''}>${I[v]}<span>${l}</span></button>`;
 
@@ -222,6 +224,7 @@
           <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="var(--line)" stroke-width="2"/><circle id="arc" cx="50" cy="50" r="46" fill="none" stroke="var(--sky)" stroke-width="3" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="0"/></svg>
           <div><div class="time num" id="clock" role="timer" aria-live="off">25:00</div><div class="lbl" id="phase">Ready</div></div>
         </div>
+        <div class="cycle-dots" aria-label="${timer.cycle % 4} of 4 sessions before a long break">${[0, 1, 2, 3].map(i => `<i class="${i < timer.cycle % 4 ? 'on' : ''}"></i>`).join('')}</div>
         <div class="focus-task">
           <label class="sr-only" for="ftask">What are you working on?</label>
           <select id="ftask" class="input"><option value="">Choose what you’re working on…</option>${its.map(i => `<option value="${esc(i.id)}" ${timer.taskId === i.id ? 'selected' : ''}>${esc(i.title)} · ${C.fmtDue(i.due)}</option>`).join('')}</select>
@@ -399,8 +402,8 @@
       const last = (j.history || []).slice(-1)[0], since = last ? (now - new Date(last.at)) / C.DAY : 0;
       const key = j.id + ':' + j.status;
       if ((st.followed || {})[key]) continue;
-      if (j.status === 'review' && since >= 3) out.push({ j, key, kind: 'nudge', label: `In review ${Math.floor(since)} days`, msg: `Hi ${first(j)}, just checking in on the ${j.title}. Any thoughts or changes? Happy to adjust, and if it’s all good I’ll prepare the final files.` });
-      if (j.status === 'delivered' && since >= 3 && since < 30) out.push({ j, key, kind: 'thanks', label: 'Delivered ' + Math.floor(since) + ' days ago', msg: `Hi ${first(j)}, I hope the ${j.title} is serving you well! If you have a minute, I’d love two lines on what working together was like — it really helps others find me. And whenever you need the next piece, I’m here.` });
+      if (j.status === 'review' && since >= 3) out.push({ j, key, kind: 'nudge', label: `In review ${Math.floor(since)} days`, msg: C.message('nudge', j) });
+      if (j.status === 'delivered' && since >= 3 && since < 30) out.push({ j, key, kind: 'thanks', label: 'Delivered ' + Math.floor(since) + ' days ago', msg: C.message('thanks', j) });
     }
     return out;
   }
@@ -557,13 +560,11 @@
   function openReply(id, accept) {
     const j = findItem(id).ref, due = C.parseDate(j.due)?.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
     const plan = C.plan(14), fits = !plan.atRisk.length;
-    const msg = accept
-      ? `Hi ${first(j)}, thank you for the brief for ${j.title}. I’ve got it and it’s in my schedule for ${due || 'the date we agreed'}.${j.trackCode ? ` You can follow progress any time with your code ${j.trackCode}.` : ''} I’ll be in touch if I have questions.`
-      : `Hi ${first(j)}, thank you so much for thinking of me for ${j.title}. I’m fully booked around ${due || 'that date'} and I wouldn’t be able to give it the care it deserves. If the date can move, I’d love to help — otherwise I hope it goes beautifully.`;
+    const msg = C.message(accept ? 'accept' : 'decline', j);
     openSheet(`<p class="eyebrow">${accept ? 'Accept' : 'Decline'}</p><h2>${accept ? 'Say yes well' : 'Say no kindly'}</h2>
       ${accept && !fits ? `<p style="color:var(--rose-ink);font-size:0.875rem;margin:0">Heads up: your next two weeks already have work at risk. Accepting adds load.</p>` : ''}
       <div class="field"><label for="rmsg">Message</label><textarea id="rmsg" class="input" style="min-height:150px">${esc(msg)}</textarea></div>
-      <div class="actions">${j.contact?.whatsapp ? `<button class="btn btn-ember" data-act="reply-send" data-how="wa" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">WhatsApp</button>` : ''}${j.contact?.email ? `<button class="btn" data-act="reply-send" data-how="mail" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">Email</button>` : ''}<button class="btn" data-act="reply-send" data-how="copy" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">Copy</button></div>`, 'reply');
+      <div class="actions">${j.contact?.whatsapp ? `<button class="btn btn-ember" data-act="reply-send" data-how="sms" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">SMS</button><button class="btn" data-act="reply-send" data-how="wa" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">WhatsApp</button>` : ''}${j.contact?.email ? `<button class="btn" data-act="reply-send" data-how="mail" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">Email</button>` : ''}<button class="btn" data-act="reply-send" data-how="copy" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">Copy</button></div>`, 'reply');
   }
   function openDeliver(id) {
     const it = findItem(id), j = it.ref;
@@ -572,29 +573,37 @@
     openSheet(`
       <p class="eyebrow">Deliver</p><h2>Send it home</h2>
       <div class="field"><label for="dlink">Dropbox / Drive link</label><input id="dlink" class="input" type="url" inputmode="url" placeholder="https://www.dropbox.com/…" value="${esc(j.link || '')}" autofocus></div>
-      <div class="field"><label for="dmsg">Message</label><textarea id="dmsg" class="input" style="min-height:170px">${esc(fill(S().settings.deliverTemplate, { first, title: j.title, link: j.link || '{link}', me: S().settings.name || '' }))}</textarea></div>
-      <div class="actions">
-        ${j.contact?.email && !API.isDemo() ? `<button class="btn btn-ember" data-act="send-email" data-id="${esc(id)}">Email ${esc(first)}</button>` : ''}
-        ${j.contact?.whatsapp ? `<button class="btn ${!j.contact?.email || API.isDemo() ? 'btn-ember' : ''}" data-act="send-wa" data-id="${esc(id)}">WhatsApp</button>` : ''}
-        <button class="btn" data-act="send-copy" data-id="${esc(id)}">Copy & mark delivered</button>
-      </div>
-      <p class="muted" style="font-size:0.75rem;margin-top:10px">Their tracker page updates to “Delivered” with your link.</p>`, 'deliver');
+      <div class="field"><label for="dmsg">Message</label><textarea id="dmsg" class="input" style="min-height:170px">${esc(C.message('deliver', j))}</textarea></div>
+      <div class="actions"><button class="btn btn-ember" data-act="deliver-go" data-id="${esc(id)}">Mark done & send</button></div>
+      <p class="muted" style="font-size:0.8125rem;margin-top:10px">${j.contact?.email && !API.isDemo() ? `Emails ${esc(first)} automatically, then` : 'Then'} gives you one tap for SMS and WhatsApp from your phone. Their tracker shows “Delivered” with your link.</p>`, 'deliver');
     const l = $('#dlink'), m = $('#dmsg');
     l.addEventListener('input', () => { m.value = m.value.replace(/\{link\}|https?:\/\/\S+/, l.value || '{link}'); });
   }
 
-  async function doDeliver(id, how) {
+  // Done → email goes out automatically (backend), then one tap each for SMS and WhatsApp from the owner's phone
+  async function doDeliver(id) {
     const it = findItem(id), j = it.ref, link = $('#dlink').value.trim(), msg = $('#dmsg').value.replace('{link}', link);
     if (!link) { toast('Paste the link first'); $('#dlink').focus(); return; }
     if (!/^https?:\/\//i.test(link)) { toast('That link should start with https://'); return; }
     try {
-      if (how === 'wa') window.open(`https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
-      if (how === 'copy') await navigator.clipboard.writeText(msg).catch(() => {});
-      const r = await API.deliver(j.id, link, msg, how === 'email' ? ['email'] : []);
+      const wantEmail = !!j.contact?.email && !API.isDemo();
+      const r = await API.deliver(j.id, link, msg, wantEmail ? ['email'] : []);
       Object.assign(j, r.job || { status: 'delivered', link }); C.save();
-      closeSheet(); celebrate(j.title, how === 'email' && r.emailed ? 'Email sent.' : how === 'copy' ? 'Message copied.' : '');
+      const first = (j.contact?.name || '').split(' ')[0] || 'them', phone = j.contact?.whatsapp;
+      if (!phone) { closeSheet(); celebrate(j.title, r.emailed ? 'Email sent.' : ''); return; }
+      openSheet(`<p class="eyebrow">Delivered</p><h2>${r.emailed ? 'Email sent. ' : ''}Now tell ${esc(first)}.</h2>
+        <p class="muted" style="margin-top:6px">Each opens your phone with the message ready; just press send.</p>
+        <div class="actions" style="flex-direction:column">
+          <a class="btn btn-ember" href="${smsHref(phone, msg)}" data-sent="sms">SMS ${esc(prettyPhone(phone))}</a>
+          <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${digits(phone)}?text=${encodeURIComponent(msg)}" data-sent="wa">WhatsApp</a>
+          <button class="btn btn-ghost" data-act="close">Finish</button>
+        </div>`, 'sent');
+      celebrate(j.title, r.emailed ? 'Email sent.' : '');
     } catch (e) { toast(e.message); }
   }
+  // sms: with ?&body= works on both iOS and Android; on a Mac it opens Messages (sent through the iPhone)
+  const smsHref = (phone, msg) => `sms:+${digits(phone)}?&body=${encodeURIComponent(msg)}`;
+  const prettyPhone = p => { const d = digits(p); return /^254\d{9}$/.test(d) ? `+254 ${d.slice(3, 6)} ${d.slice(6, 9)} ${d.slice(9)}` : '+' + d; };
 
   function setJobStatus(j, s) {
     if (j.status === s) return;
@@ -657,9 +666,9 @@
   function openReschedule(id) {
     const j = findItem(id).ref, first = (j.contact?.name || '').split(' ')[0] || 'there';
     const newDate = new Date(C.parseDate(j.due).getTime() + 3 * C.DAY);
-    const msg = `Hi ${first}, I want to give your ${j.title} the care it deserves, and this week has filled up more than I planned. Would ${newDate.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} work instead? If the original date is fixed, tell me and I’ll make it happen. Thank you for understanding.`;
+    const msg = C.message('reschedule', j, { newdate: C.iso(newDate) });
     openSheet(`<p class="eyebrow">Protect your capacity</p><h2>A kind reschedule</h2><div class="field"><label for="rmsg">Message</label><textarea id="rmsg" class="input" style="min-height:160px">${esc(msg)}</textarea></div>
-      <div class="actions">${j.contact?.whatsapp ? `<a class="btn btn-ember" target="_blank" rel="noopener" href="https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent(msg)}">WhatsApp</a>` : ''}${j.contact?.email ? `<a class="btn" href="mailto:${esc(j.contact.email)}?subject=${encodeURIComponent(j.title)}&body=${encodeURIComponent(msg)}">Email</a>` : ''}<button class="btn" data-copy-from="rmsg">Copy</button></div>`, 'resched');
+      <div class="actions">${j.contact?.whatsapp ? `<a class="btn btn-ember" href="${smsHref(j.contact.whatsapp, msg)}">SMS</a><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent(msg)}">WhatsApp</a>` : ''}${j.contact?.email ? `<a class="btn" href="mailto:${esc(j.contact.email)}?subject=${encodeURIComponent(j.title)}&body=${encodeURIComponent(msg)}">Email</a>` : ''}<button class="btn" data-copy-from="rmsg">Copy</button></div>`, 'resched');
   }
 
   // ---------- prayer ----------
@@ -889,20 +898,19 @@
       case 'timer-toggle': toggleTimer(); break;
       case 'timer-stop': stopTimer(); break;
       case 'deliver': openDeliver(d.id); break;
+      case 'deliver-go': doDeliver(d.id); break;
       case 'quote': openQuote(d.id); break;
       case 'accept': openReply(d.id, true); break;
       case 'decline': openReply(d.id, false); break;
       case 'reply-send': {
         const j = findItem(d.id).ref, msg = $('#rmsg').value;
+        if (d.how === 'sms') location.href = smsHref(j.contact.whatsapp, msg);
         if (d.how === 'wa') window.open(`https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
         if (d.how === 'mail') location.href = `mailto:${j.contact.email}?subject=${encodeURIComponent(j.title)}&body=${encodeURIComponent(msg)}`;
         if (d.how === 'copy') await navigator.clipboard.writeText(msg).catch(() => {});
         setJobStatus(j, d.ok === '1' ? 'accepted' : 'archived'); closeSheet(); render(); toast(d.ok === '1' ? 'Accepted and scheduled' : 'Declined with grace'); break;
       }
       case 'quote-wa': { const j = findItem(d.id).ref; window.open(`https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent($('#qmsg').value)}`, '_blank', 'noopener'); pushJob(j); break; }
-      case 'send-email': doDeliver(d.id, 'email'); break;
-      case 'send-wa': doDeliver(d.id, 'wa'); break;
-      case 'send-copy': doDeliver(d.id, 'copy'); break;
       case 'revision': { const j = findItem(d.id).ref; j.revisions = (j.revisions || 0) + 1; setJobStatus(j, 'revisions'); pushJob(j); openItem(d.id); render(); break; }
       case 'work-done': { const link = $('#wlink').value.trim(); if (link && !/^https?:\/\//i.test(link)) { toast('That link should start with https://'); break; } await setWork(d.id, 'Ready for Review', link); closeSheet(); render(); break; }
       case 'shutdown': openShutdown(); break;

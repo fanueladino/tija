@@ -206,6 +206,40 @@
     return { bestStart: bh, bestEnd: bh + 2, share: Math.round(best / total * 100) };
   }
 
+
+  // ---------- client messages: warm, human, a few versions each (picked per job so repeat clients hear variety) ----------
+  const MSG = {
+    deliver: [
+      "Hi {first}! Your {title} is ready 🎉\n\nHere are your files: {link}\n\nTake your time looking through them. If anything needs a tweak, just tell me and I'll sort it out.\n\nThank you for trusting me with this. It was a joy to work on.{me}",
+      "Hello {first}, good news: your {title} is done.\n\nYou can download everything here: {link}\n\nHave a look when you get a moment and let me know what you think. I'm happy to adjust anything that doesn't feel quite right.\n\nThanks again for the opportunity.{me}",
+      "Hi {first}, I hope your day is going well! 😊\n\nYour {title} is ready for you here: {link}\n\nI really enjoyed this one. If you'd like any changes, reply here and I'll take care of it.\n\nWith gratitude,{me}"
+    ],
+    accept: [
+      "Hi {first}, thank you so much for sending through the brief for {title}! I've received it and set time aside for it, so you can expect it by {due}.{track}\n\nIf anything comes up on my side, I'll let you know straight away. Feel free to message me anytime.{me}",
+      "Hello {first}, thank you for the brief! I'm glad to be working on {title} with you. It's in my schedule and I'm aiming to have it with you by {due}.{track}\n\nI'll reach out if I have any questions.{me}"
+    ],
+    decline: [
+      "Hi {first}, thank you so much for thinking of me for {title}. I really appreciate it. My schedule around {due} is already full, and I'd rather be honest with you than rush your work.\n\nIf the date can move a little, I'd love to help. Either way, I hope it turns out beautifully.{me}"
+    ],
+    reschedule: [
+      "Hi {first}, I hope you're well! I'm working on your {title} and I want to give it the care it deserves. Would {newdate} work for you instead?\n\nIf {due} is fixed, just let me know and I'll make it happen. Thank you for your patience and understanding.{me}"
+    ],
+    nudge: [
+      "Hi {first}, just checking in on the {title}. Have you had a chance to look through it? No rush at all. Whenever you're ready, send me your thoughts and I'll make the changes. If it's all good, I'll prepare the final files.{me}"
+    ],
+    thanks: [
+      "Hi {first}, I hope the {title} is serving you well! If you have a minute, would you mind sharing a line or two about working together? It really helps others find me.\n\nAnd whenever you need something next, I'm here. Thank you!{me}"
+    ]
+  };
+  function message(kind, job, extra = {}) {
+    const list = MSG[kind] || MSG.deliver, t = list[Math.abs(hash(job.id || job.title || '')) % list.length];
+    const first = ((job.contact && job.contact.name) || '').trim().split(/\s+/)[0] || 'there';
+    const fmt = d => { const x = parseDate(d); return x ? x.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : 'the date we agreed'; };
+    const me = (state.settings.name || '').trim();
+    const v = { first, title: job.title || 'design', link: extra.link || job.link || '{link}', due: fmt(job.due), newdate: extra.newdate ? fmt(extra.newdate) : '', track: job.trackCode ? ` You can follow progress anytime with your code ${job.trackCode}.` : '', me: me ? `\n\n${me}` : '' };
+    return t.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
+  }
+
   // ---------- quick add parser ----------
   const DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
   function parseQuick(text) {
@@ -251,6 +285,6 @@
     DAY, iso, today0, parseDate, daysUntil, fmtDue, fmtTime, HOLIDAYS, VERSES, BELLS, verseFor, EFFORT, CATS, CAT_LABEL,
     WORK_STATUS, JOB_STATUS, JOB_LABEL, DEFAULT_SETTINGS, FIRST,
     get state() { return state; }, set state(v) { state = v; }, load, save, blank, items, score, tier, capacity, isRestDay, restReport,
-    focusMinutes, parseQuick, greeting, uid, workTitle, internalDue, plan, seasons, patterns, easter
+    focusMinutes, parseQuick, greeting, uid, workTitle, internalDue, message, plan, seasons, patterns, easter
   };
 })();

@@ -54,6 +54,10 @@
     screen: 'flow'
   };
   S.contact.org = S.org;
+  // Returning clients: details they chose to remember on this device fill in automatically
+  const ME_KEY = 'selah.brief.me';
+  S.remember = true;
+  (() => { const me = store.get(ME_KEY); if (me && typeof me === 'object') { for (const k of ['name', 'email', 'whatsapp', 'role']) if (typeof me[k] === 'string') S.contact[k] = clip(me[k], 200); if (!S.org && typeof me.org === 'string') S.contact.org = clip(me.org, 160); S.returning = !!me.name; } })();
 
   // ---------- step model ----------
   const visible = q => !q.showIf || !!q.showIf(S.answers, S.cat);
@@ -123,7 +127,7 @@
     if (c >= 88) return 'This is a strong brief. Nothing important is missing.';
     const tone = qs.find(q => q.sec === 'tone' && seen.has(q.key) && isEmpty(S.answers[q.key]));
     if (tone) return `A word on “${tone.label}” will sharpen the direction.`;
-    if (!S.contact.whatsapp.trim() && idx >= steps().length - 2) return 'A WhatsApp number makes quick questions quicker.';
+    if (!S.contact.whatsapp.trim() && idx >= steps().length - 2) return 'Add your phone number so you get a text when it’s ready.';
     return 'Specific dates, sizes and links make the strongest briefs.';
   }
 
@@ -357,7 +361,7 @@
     };
     set('c-name', c.name.trim() ? '' : 'Your name, so your designer knows who to reply to.');
     set('c-email', EMAIL_RE.test(c.email.trim()) ? '' : 'An email address that works — your track code goes here too.');
-    set('c-wa', validWa(c.whatsapp) ? '' : 'Check the number — e.g. 0712 345 678 or +254 712 345 678.');
+    set('c-wa', !c.whatsapp.trim() ? 'Your phone number, so you can get an SMS or WhatsApp when your designs are ready.' : validWa(c.whatsapp) ? '' : 'Check the number — e.g. 0712 345 678 or +254 712 345 678.');
     set('c-consent', S.consent ? '' : 'Please tick this so your details can be used for the request.');
     if (first) { first.focus(); const sec = $('.step', stage); if (sec && !reduced()) { sec.classList.remove('shake'); void sec.offsetWidth; sec.classList.add('shake'); } return false; }
     return true;
@@ -577,8 +581,8 @@
           <p class="ferr" id="c-email-err" hidden></p>
         </div>
         <div class="frow">
-          <label for="c-wa">WhatsApp <span class="opt-tag">optional</span></label>
-          <input id="c-wa" class="in-line in-sm" type="tel" inputmode="tel" value="${esc(c.whatsapp)}" autocomplete="tel" placeholder="0712 345 678" maxlength="24" aria-describedby="c-wa-help c-wa-err">
+          <label for="c-wa">Phone number <span class="req" aria-hidden="true">*</span> <span class="opt-tag">for SMS / WhatsApp updates</span></label>
+          <input id="c-wa" class="in-line in-sm" type="tel" inputmode="tel" value="${esc(c.whatsapp)}" autocomplete="tel" placeholder="0712 345 678" maxlength="24" required aria-describedby="c-wa-help c-wa-err">
           <p class="micro" id="c-wa-help">${wa && validWa(c.whatsapp) ? 'Saved as ' + esc(prettyWa(wa)) : 'Kenyan numbers become +254 automatically.'}</p>
           <p class="ferr" id="c-wa-err" hidden></p>
         </div>
@@ -594,6 +598,11 @@
         </div>
         <div class="hp" aria-hidden="true"><label for="c-website">Website</label><input id="c-website" name="website" tabindex="-1" autocomplete="off" value=""></div>
         <div class="consent">
+          <label class="check">
+            <input type="checkbox" id="c-remember"${S.remember ? ' checked' : ''}>
+            <span class="check-box" aria-hidden="true"></span>
+            <span>Remember my details on this device for next time${S.returning ? ' <span class="micro">(filled in from last time)</span>' : ''}</span>
+          </label>
           <label class="check">
             <input type="checkbox" id="c-consent"${S.consent ? ' checked' : ''} aria-describedby="c-consent-err">
             <span class="check-box" aria-hidden="true"></span>
@@ -766,6 +775,7 @@
     $('#c-email', stage).addEventListener('blur', e => { const el = e.target; if (el.value.trim() && !EMAIL_RE.test(el.value.trim())) { el.setAttribute('aria-invalid', 'true'); const er = $('#c-email-err', stage); er.textContent = 'That email looks incomplete.'; er.hidden = false; } });
     $('#c-website', stage).addEventListener('input', e => { S.website = e.target.value; });
     const cc = $('#c-consent', stage);
+    const cr = $('#c-remember', stage); if (cr) cr.addEventListener('change', () => { S.remember = cr.checked; if (!cr.checked) store.del(ME_KEY); });
     cc.addEventListener('change', () => { S.consent = cc.checked; cc.removeAttribute('aria-invalid'); $('#c-consent-err', stage).hidden = true; });
   }
 
@@ -819,7 +829,7 @@
   async function submit() {
     if (S.submitting) return;
     // gate: contact + due must be valid before sending
-    if (!S.contact.name.trim() || !EMAIL_RE.test(S.contact.email.trim()) || !S.consent) { S.fromReview = true; return go('contact', -1); }
+    if (!S.contact.name.trim() || !EMAIL_RE.test(S.contact.email.trim()) || !S.contact.whatsapp.trim() || !validWa(S.contact.whatsapp) || !S.consent) { S.fromReview = true; return go('contact', -1); }
     if (!S.answers.due) { S.fromReview = true; return go('due', -1); }
     S.submitting = true;
     updateNextLabel();
@@ -830,6 +840,7 @@
       const res = await API.submitBrief(brief);
       S.submitting = false;
       store.del(DRAFT_KEY);
+      if (S.remember) { const c = S.contact; store.set(ME_KEY, { name: c.name.trim(), email: c.email.trim(), whatsapp: c.whatsapp.trim(), org: c.org.trim(), role: c.role.trim() }); } else store.del(ME_KEY);
       const recent = (store.get(RECENT_KEY) || []).filter(r => r.code !== res.trackCode);
       recent.unshift({ code: res.trackCode, title: brief.title, at: new Date().toISOString() });
       store.set(RECENT_KEY, recent.slice(0, 8));
