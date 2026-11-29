@@ -325,3 +325,7 @@ mark.sweep { background: none; color: inherit; }
 .disclose[open] summary::after { transform: rotate(90deg); }
 .disclose[open] > *:not(summary) { animation: riseIn .4s var(--spring) both; }
 .chip { text-decoration: none; }
+/* + button: glass circle with a teal plus at every size */
+.fab { border-radius: 50%; color: var(--ember-ink); }
+.fab svg { color: var(--ember-ink); stroke: currentColor; }
+@media (min-width: 900px) { .fab { width: 60px; height: 60px; } }

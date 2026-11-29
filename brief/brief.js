@@ -864,8 +864,8 @@
     const first = (S.contact.name.trim().split(/\s+/)[0] || '');
     stage.innerHTML = `<section class="step step-done from-next">
       ${eyebrow('Sent')}
-      <h1 class="q-title" tabindex="-1">Thank you${first ? ', ' + esc(first) : ''}. It’s on the desk.</h1>
-      <p class="q-help">Keep this code to check progress any time — it’s like a parcel number for your design.</p>
+      <h1 class="q-title" tabindex="-1">Thank you${first ? ', ' + esc(first) : ''}.</h1>
+      <p class="q-help">Keep this code to check progress.</p>
       <div class="ticket ticket-code">
         <p class="micro">Track code</p>
         <p class="code mono" id="code" aria-label="Track code ${esc(code.split('').join(' '))}">${esc(code)}</p>
@@ -876,9 +876,9 @@
       <div class="done-actions">
         <button type="button" class="btn btn-primary" id="copy-code">Copy code</button>
         <a class="btn" href="track.html?code=${encodeURIComponent(code)}">Open tracker</a>
-        <button type="button" class="btn btn-ghost" id="ics">Add due date to my calendar</button>
+        <button type="button" class="btn btn-ghost" id="ics">Add to calendar</button>
       </div>
-      <p class="warm">Every good design starts with a clear brief, and yours is a gift. I’ll read it carefully and be in touch soon.${who ? `<span class="sig">— ${esc(who)}</span>` : ''}</p>
+      <p class="warm">I’ll be in touch soon.${who ? `<span class="sig">— ${esc(who)}</span>` : ''}</p>
       <p class="micro"><a href="brief.html${S.lockedCat ? '?type=' + encodeURIComponent(S.cat) + (S.clientId ? '&c=' + encodeURIComponent(S.clientId) : '') + (S.org ? '&org=' + encodeURIComponent(S.org) : '') : ''}" id="another">Start another request</a></p>
       <p class="sr-only" role="status" id="copied"></p>
     </section>`;
