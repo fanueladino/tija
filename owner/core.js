@@ -1,0 +1,205 @@
+// Selah core: state, dates, priority, capacity, quick-add parsing, rhythms. No DOM here.
+(function () {
+  const DAY = 864e5;
+  const pad = n => String(n).padStart(2, '0');
+  const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  const parseDate = s => { if (!s) return null; if (s instanceof Date) return s; const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); if (m) return new Date(+m[1], +m[2] - 1, +m[3]); const d = new Date(s); return isNaN(d) ? null : d; };
+  const daysUntil = s => { const d = parseDate(s); if (!d) return null; const x = new Date(d); x.setHours(0, 0, 0, 0); return Math.round((x - today0()) / DAY); };
+  const fmtDue = s => {
+    const n = daysUntil(s); if (n == null) return '—';
+    if (n < -1) return `${-n}d late`; if (n === -1) return 'Yesterday'; if (n === 0) return 'Today'; if (n === 1) return 'Tomorrow';
+    if (n < 7) return parseDate(s).toLocaleDateString(undefined, { weekday: 'short' });
+    return parseDate(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  };
+  const fmtTime = d => new Date(d).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
+
+  // Kenya public holidays (gazetted fixed dates + Easter; Eid dates are announced each year, so approximate)
+  const HOLIDAYS = {
+    '2026-01-01': "New Year's Day", '2026-03-20': 'Eid al-Fitr (approx.)', '2026-04-03': 'Good Friday', '2026-04-06': 'Easter Monday',
+    '2026-05-01': 'Labour Day', '2026-06-01': 'Madaraka Day', '2026-10-10': 'Mazingira Day', '2026-10-20': 'Mashujaa Day',
+    '2026-12-12': 'Jamhuri Day', '2026-12-25': 'Christmas Day', '2026-12-26': 'Boxing Day',
+    '2027-01-01': "New Year's Day", '2027-03-10': 'Eid al-Fitr (approx.)', '2027-03-26': 'Good Friday', '2027-03-29': 'Easter Monday',
+    '2027-05-01': 'Labour Day', '2027-06-01': 'Madaraka Day', '2027-10-10': 'Mazingira Day', '2027-10-20': 'Mashujaa Day',
+    '2027-12-12': 'Jamhuri Day', '2027-12-25': 'Christmas Day', '2027-12-26': 'Boxing Day'
+  };
+
+  // Short NIV verses for prayer bells and rest moments
+  const VERSES = [
+    ['Be still, and know that I am God.', 'Psalm 46:10'],
+    ['Come to me, all you who are weary and burdened, and I will give you rest.', 'Matthew 11:28'],
+    ['Commit to the LORD whatever you do, and he will establish your plans.', 'Proverbs 16:3'],
+    ['Whatever you do, work at it with all your heart, as working for the Lord, not for human masters.', 'Colossians 3:23'],
+    ['Teach us to number our days, that we may gain a heart of wisdom.', 'Psalm 90:12'],
+    ['My Presence will go with you, and I will give you rest.', 'Exodus 33:14'],
+    ['Cast all your anxiety on him because he cares for you.', '1 Peter 5:7'],
+    ['You will keep in perfect peace those whose minds are steadfast, because they trust in you.', 'Isaiah 26:3'],
+    ['In peace I will lie down and sleep, for you alone, LORD, make me dwell in safety.', 'Psalm 4:8'],
+    ['There is a time for everything, and a season for every activity under the heavens.', 'Ecclesiastes 3:1'],
+    ['He makes me lie down in green pastures, he leads me beside quiet waters, he refreshes my soul.', 'Psalm 23:2-3'],
+    ['Trust in the LORD with all your heart and lean not on your own understanding.', 'Proverbs 3:5'],
+    ['Come with me by yourselves to a quiet place and get some rest.', 'Mark 6:31'],
+    ['Because of the LORD’s great love we are not consumed, for his compassions never fail. They are new every morning.', 'Lamentations 3:22-23'],
+    ['But those who hope in the LORD will renew their strength.', 'Isaiah 40:31'],
+    ['Thus far the LORD has helped us.', '1 Samuel 7:12']
+  ];
+  const BELLS = [
+    { id: 'morning', label: 'Morning offering', prompt: 'Offer today’s work before you start it.' },
+    { id: 'midday', label: 'Midday pause', prompt: 'Breathe. Hand back what is heavy. Ask for clarity for the afternoon.' },
+    { id: 'evening', label: 'Evening release', prompt: 'Name one thing you are grateful for. Release what is unfinished.' }
+  ];
+  const verseFor = (seed) => VERSES[Math.abs(hash(seed)) % VERSES.length];
+  function hash(s) { let h = 0; s = String(s); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
+
+  const EFFORT = { logo: 12, business: 6, church: 3, youversion: 2, event: 4, social: 2, print: 4, video: 6, other: 3, personal: 1 };
+  const CATS = ['church', 'youversion', 'logo', 'business', 'event', 'social', 'print', 'video', 'other'];
+  const CAT_LABEL = { church: 'Church', youversion: 'YouVersion', logo: 'Logo', business: 'Business', event: 'Event', social: 'Social', print: 'Print', video: 'Video', other: 'Other', personal: 'Personal' };
+
+  const DEFAULT_SETTINGS = {
+    name: '', focusHours: 6, restDay: 0 /* Sunday */, workStart: '08:30', workEnd: '17:30', bufferDays: 1,
+    bells: { morning: '06:30', midday: '12:30', evening: '21:00' }, bellsOn: true, notify: false,
+    pinHash: '', lockAfterMin: 5, theme: 'auto', revisionLimit: 2,
+    deliverTemplate: 'Hi {first}, your {title} is ready 🎉\n\nHere’s the link: {link}\n\nHave a look and let me know if you’d like any changes. Thank you for trusting me with it.\n\n— {me}'
+  };
+
+  // ---------- state ----------
+  const KEY = 'selah.state.v1';
+  const blank = () => ({ jobs: [], work: [], events: [], settings: { ...DEFAULT_SETTINGS }, journal: [], focusLog: [], checkins: {}, bellsDone: {}, lastSync: null, seenRequests: [] });
+  let state = blank();
+  function load() {
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) state = { ...blank(), ...s, settings: { ...DEFAULT_SETTINGS, ...s.settings, bells: { ...DEFAULT_SETTINGS.bells, ...(s.settings || {}).bells } } }; } catch {}
+    return state;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
+
+  // ---------- unified items ----------
+  const WORK_STATUS = ['Not Started', 'In Progress', 'Ready for Review', 'Approved', 'Published'];
+  const JOB_STATUS = ['new', 'accepted', 'in_progress', 'review', 'revisions', 'delivered', 'archived'];
+  const JOB_LABEL = { new: 'New', accepted: 'Scheduled', in_progress: 'In progress', review: 'In review', revisions: 'Revisions', delivered: 'Delivered', archived: 'Archived' };
+
+  function workTitle(w) {
+    const first = (w.topic || '').trim() || (w.copy || '').split('\n').map(s => s.replace(/^["“]+/, '').trim()).find(Boolean) || 'Untitled post';
+    return first.length > 70 ? first.slice(0, 68) + '…' : first;
+  }
+  function workEffort(w) { const t = (w.contentType || '').toLowerCase(); return /carousel/.test(t) ? 3 : /reel|video/.test(t) ? 3 : 2; }
+
+  // Everything that needs doing, as one shape
+  function items() {
+    const out = [];
+    for (const j of state.jobs) {
+      if (j.status === 'archived') continue;
+      out.push({ kind: 'job', id: j.id, source: j.source || 'client', title: j.title, who: j.client || (j.contact && j.contact.name) || '', cat: j.category || 'other', due: j.due, urgency: j.urgency || 'standard', status: j.status, done: j.status === 'delivered', effort: j.effortHrs || EFFORT[j.category] || 3, ref: j });
+    }
+    for (const w of state.work) {
+      out.push({ kind: 'work', id: w.id, source: 'work', title: workTitle(w), who: w.contentType || 'YouVersion', cat: 'youversion', due: w.date, urgency: 'standard', status: w.status || 'Not Started', done: w.status === 'Published' || w.status === 'Approved', effort: workEffort(w), ref: w });
+    }
+    for (const it of out) it.score = score(it), it.p = tier(it.score);
+    return out;
+  }
+
+  function internalDue(it) { const d = daysUntil(it.due); if (d == null) return 30; return it.source === 'client' ? d - state.settings.bufferDays : d; }
+  function score(it) {
+    if (it.done) return 0;
+    const d = internalDue(it);
+    let s = d < 0 ? 100 + Math.min(-d, 10) * 5 : 70 / (d + 1);
+    s += { rush: 30, soon: 18, standard: 6, flexible: 0 }[it.urgency] || 0;
+    const avail = Math.max(1, workdaysBetween(0, Math.max(0, d)) * state.settings.focusHours * .6);
+    if (it.effort / avail > .8) s += 25;
+    if (it.status === 'review' || it.status === 'Ready for Review') s -= 15;   // waiting on someone else
+    if (it.status === 'new') s += 6;                                            // needs a yes/no
+    if (it.status === 'revisions') s += 10;
+    if (it.source === 'work') s += 4;
+    return Math.max(0, Math.round(s));
+  }
+  const tier = s => s >= 70 ? 1 : s >= 38 ? 2 : s >= 18 ? 3 : 4;
+
+  // ---------- capacity ----------
+  function isRestDay(d) {
+    const k = iso(d);
+    if (d.getDay() === +state.settings.restDay) return 'Rest day';
+    if (HOLIDAYS[k]) return HOLIDAYS[k];
+    // all-day end dates are exclusive (ICS / Google convention)
+    const ev = state.events.find(e => (e.kind === 'rest' || e.kind === 'off') && e.allDay && e.start.slice(0, 10) <= k && (k < (e.end || '').slice(0, 10) || e.start.slice(0, 10) === k));
+    return ev ? ev.title : '';
+  }
+  function workdaysBetween(a, b) { let n = 0; const t = today0(); for (let i = a; i <= b; i++) { const d = new Date(t.getTime() + i * DAY); if (!isRestDay(d)) n++; } return Math.max(n, 0); }
+  function meetingHours(d) {
+    const k = iso(d); let h = 0;
+    for (const e of state.events) { if (e.allDay || e.start.slice(0, 10) !== k || e.kind === 'rest' || e.kind === 'off') continue; h += Math.max(0, (new Date(e.end) - new Date(e.start)) / 36e5); }
+    return Math.min(h, 10);
+  }
+  // Spread each open item's effort across the workdays before its internal due date
+  function capacity(days = 14) {
+    const t = today0(); const cols = [];
+    for (let i = 0; i < days; i++) { const d = new Date(t.getTime() + i * DAY); const rest = isRestDay(d); const cap = rest ? 0 : Math.max(1, state.settings.focusHours - meetingHours(d) * .7); cols.push({ date: d, rest, cap, load: 0, items: [] }); }
+    for (const it of items()) {
+      if (it.done) continue;
+      const due = internalDue(it);
+      let end = Math.min(days - 1, due < 0 ? 1 : due);   // overdue work is spread over today + tomorrow
+      const slots = cols.slice(0, end + 1).filter(c => !c.rest);
+      const target = slots.length ? slots : [cols.find(c => !c.rest) || cols[0]];
+      const per = it.effort * (it.status === 'review' || it.status === 'Ready for Review' ? .2 : 1) / target.length;
+      for (const c of target) { c.load += per; c.items.push(it.id); }
+    }
+    for (const c of cols) c.ratio = c.cap ? c.load / c.cap : (c.load ? 2 : 0);
+    return cols;
+  }
+
+  // ---------- rest ----------
+  function focusMinutes(dayIso) { return state.focusLog.filter(f => f.at.slice(0, 10) === dayIso).reduce((a, f) => a + f.min, 0); }
+  function restReport() {
+    const t = today0(); let since = 0;
+    for (let i = 1; i <= 21; i++) { const d = new Date(t.getTime() - i * DAY); if (focusMinutes(iso(d)) === 0 && (isRestDay(d) || state.checkins[iso(d)]?.rested)) break; since++; }
+    const week = [...Array(7)].reduce((a, _, i) => a + focusMinutes(iso(new Date(t.getTime() - i * DAY))), 0) / 60;
+    const weekCap = state.settings.focusHours * 6;
+    return { daysSinceRest: since, focusHoursWeek: Math.round(week * 10) / 10, weekCap, debt: Math.max(0, Math.round((since - 6) * 10 + Math.max(0, week - weekCap) * 4)) };
+  }
+
+  // ---------- quick add parser ----------
+  const DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  function parseQuick(text) {
+    let s = ' ' + text.trim() + ' '; const out = { title: '', due: null, urgency: 'standard', effortHrs: null, category: null, client: '' };
+    const take = re => { const m = s.match(re); if (m) s = s.replace(m[0], ' '); return m; };
+    const t = today0(); const plus = n => iso(new Date(t.getTime() + n * DAY));
+    let m;
+    if (take(/\b(rush|urgent|asap|!!)\b/i)) out.urgency = 'rush'; else if (take(/\b(soon|priority|!)\b/i)) out.urgency = 'soon'; else if (take(/\b(whenever|flexible|no rush)\b/i)) out.urgency = 'flexible';
+    if ((m = take(/\b(\d+(?:\.\d+)?)\s?(h|hr|hrs|hours?)\b/i))) out.effortHrs = +m[1];
+    else if ((m = take(/\b(\d+)\s?(m|min|mins)\b/i))) out.effortHrs = Math.round(+m[1] / 6) / 10;
+    if (take(/\b(due\s+)?today\b/i)) out.due = plus(0);
+    else if (take(/\b(due\s+)?(tomorrow|tmrw|tmr)\b/i)) out.due = plus(1);
+    else if ((m = take(/\b(?:due\s+)?in\s+(\d+)\s+days?\b/i))) out.due = plus(+m[1]);
+    else if (take(/\b(due\s+)?next week\b/i)) out.due = plus(7);
+    else if ((m = take(/\b(?:due\s+)?(?:on\s+)?(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?\b/))) { const y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : t.getFullYear(); let d = new Date(y, +m[2] - 1, +m[1]); if (!m[3] && d < t) d.setFullYear(y + 1); out.due = iso(d); }
+    else if ((m = take(/\b(?:due\s+)?(?:on\s+|by\s+)?(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)[a-z]*\b/i))) { const target = DOW.indexOf(m[1].slice(0, 3).toLowerCase()); let n = (target - t.getDay() + 7) % 7; if (n === 0) n = 7; out.due = plus(n); }
+    const cats = [[/\b(logo|brand(ing)?|identity|wordmark)\b/i, 'logo'], [/\b(church|sermon|series|sunday|ministry)\b/i, 'church'], [/\b(yv|youversion|bible app|plan promo)\b/i, 'youversion'], [/\b(poster|flyer|banner|brochure|print|business card)\b/i, 'print'], [/\b(reel|video|motion|edit)\b/i, 'video'], [/\b(carousel|post|story|social|ig|instagram)\b/i, 'social'], [/\b(event|conference|concert|wedding)\b/i, 'event']];
+    for (const [re, c] of cats) if (re.test(s)) { out.category = c; break; }
+    if ((m = take(/\bfor\s+([A-Z][\w&'.-]*(?:\s+[A-Z][\w&'.-]*)*)/))) out.client = m[1];
+    out.title = s.replace(/\s+/g, ' ').replace(/\s+(due|by|on)\s*$/i, '').trim();
+    if (out.title) out.title = out.title[0].toUpperCase() + out.title.slice(1);
+    return out;
+  }
+
+  // ---------- first step suggestions (beat the blank page) ----------
+  const FIRST = {
+    logo: 'Write 20 words about the brand, then sketch 10 thumbnails in 15 minutes — no screen.',
+    church: 'Pull the series title, scripture and dates into one frame and set the type hierarchy.',
+    youversion: 'Open the copy in the calendar, grab the brand template, and drop the copy in.',
+    social: 'Make the cover first. If the cover doesn’t stop you, nothing else matters.',
+    print: 'Set the document to final size with bleed before anything else.',
+    video: 'Watch the footage once at 2× and mark the 3 moments that matter.',
+    event: 'List every must-have line (date, time, venue, RSVP) and lock the hierarchy.',
+    business: 'Find 3 references you love and write why in one line each.',
+    other: 'Spend 15 minutes on the roughest version possible.'
+  };
+
+  function greeting() { const h = new Date().getHours(); return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : h < 21 ? 'Good evening' : 'Rest well'; }
+
+  function uid(p = 'j') { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  window.SelahCore = {
+    DAY, iso, today0, parseDate, daysUntil, fmtDue, fmtTime, HOLIDAYS, VERSES, BELLS, verseFor, EFFORT, CATS, CAT_LABEL,
+    WORK_STATUS, JOB_STATUS, JOB_LABEL, DEFAULT_SETTINGS, FIRST,
+    get state() { return state; }, set state(v) { state = v; }, load, save, blank, items, score, tier, capacity, isRestDay, restReport,
+    focusMinutes, parseQuick, greeting, uid, workTitle, internalDue
+  };
+})();

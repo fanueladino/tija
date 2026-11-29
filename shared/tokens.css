@@ -1,0 +1,83 @@
+/* Selah design tokens — shared by owner app, brief and tracker.
+   Calm, editorial, warm luminous colour. Fonts: Instrument Serif (display) + Schibsted Grotesk (UI) + IBM Plex Mono (figures). */
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Schibsted+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #F6F1E8;
+  --bg-2: #EFE7DA;
+  --card: #FFFDF8;
+  --card-2: #FBF6EE;
+  --ink: #1C1814;
+  --ink-2: #3A332C;
+  --muted: #6E655B;
+  --line: #E3DACB;
+  --ember: #FF6B2C;      /* primary action, urgency */
+  --gold: #F5B83D;       /* highlight, prayer */
+  --sage: #4F8A5F;       /* done, rest, calm */
+  --sky: #5B7FE8;        /* focus */
+  --plum: #8E5BD9;       /* review */
+  --rose: #E5484D;       /* overdue */
+  --on-accent: #1C1814;
+  --glow: radial-gradient(120% 90% at 85% 0%, rgba(255,107,44,.28), rgba(245,184,61,.16) 40%, transparent 70%);
+  --shadow: 0 1px 0 rgba(28,24,20,.04), 0 8px 30px -12px rgba(28,24,20,.18);
+  --r-s: 10px; --r-m: 16px; --r-l: 24px; --r-xl: 32px;
+  --f-display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  --f-ui: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --f-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #110F0D; --bg-2: #181512; --card: #1B1815; --card-2: #221E1A;
+    --ink: #F4EDE2; --ink-2: #D9CFC1; --muted: #9A9083; --line: #2F2A24;
+    --ember: #FF7A3D; --gold: #F7C255; --sage: #6FB283; --sky: #7D9BFF; --plum: #A97BF0; --rose: #FF6369;
+    --glow: radial-gradient(120% 90% at 85% 0%, rgba(255,122,61,.30), rgba(247,194,85,.12) 40%, transparent 70%);
+    --shadow: 0 1px 0 rgba(0,0,0,.3), 0 10px 40px -14px rgba(0,0,0,.7);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #110F0D; --bg-2: #181512; --card: #1B1815; --card-2: #221E1A;
+  --ink: #F4EDE2; --ink-2: #D9CFC1; --muted: #9A9083; --line: #2F2A24;
+  --ember: #FF7A3D; --gold: #F7C255; --sage: #6FB283; --sky: #7D9BFF; --plum: #A97BF0; --rose: #FF6369;
+  --glow: radial-gradient(120% 90% at 85% 0%, rgba(255,122,61,.30), rgba(247,194,85,.12) 40%, transparent 70%);
+  --shadow: 0 1px 0 rgba(0,0,0,.3), 0 10px 40px -14px rgba(0,0,0,.7);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 16px/1.5 var(--f-ui); -webkit-font-smoothing: antialiased;
+  text-wrap: pretty;
+}
+h1, h2, h3, .display { font-family: var(--f-display); font-weight: 400; letter-spacing: -.01em; line-height: 1.05; text-wrap: balance; margin: 0; }
+.mono, .num { font-family: var(--f-mono); font-feature-settings: "tnum"; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; border-radius: 6px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5em;
+  min-height: 48px; padding: 0 22px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--card); font-weight: 600; transition: transform .15s var(--ease), background .2s;
+}
+.btn:active { transform: scale(.97); }
+.btn-primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn-ember { background: var(--ember); color: var(--on-accent); border-color: var(--ember); }
+.btn-ghost { background: transparent; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; letter-spacing: .02em; background: var(--bg-2); color: var(--ink-2);
+}
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); box-shadow: var(--shadow); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
