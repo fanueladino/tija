@@ -39,7 +39,7 @@
     setInterval(tick, 30e3); tick();
     sync(true);
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-    window.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen) closeSheet(); if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); openQuickAdd(); } });
+    window.addEventListener('keydown', e => { if (e.key === 'Escape') { $('.prayer')?.remove(); if (sheetOpen) closeSheet(); } if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); openQuickAdd(); } });
   }
   function applyTheme() { const t = S().settings.theme; if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t; }
 
@@ -151,6 +151,7 @@
             <div class="meter"><i style="width:${Math.min(pct, 100)}%"></i></div>
             ${pct > 100 ? sayNoCard(top) : ''}
           </section>
+          ${weeklyCard()}
           ${new Date().getHours() >= 16 ? `<button class="card pad" data-act="shutdown" style="text-align:left;border:1px solid var(--line)"><p class="eyebrow">Close the day</p><p class="display" style="font-size:24px;margin-top:6px">Shutdown ritual →</p><p class="muted" style="margin:4px 0 0;font-size:14px">Three wins, one thank-you, tomorrow’s top three. Then stop.</p></button>` : ''}
         </div>
       </div>`;
@@ -369,6 +370,20 @@
     const f = followUps(); if (!f.length) return '';
     return `<section class="card"><div class="pad" style="padding-bottom:4px"><p class="eyebrow">Loops to close</p></div><div class="list">${f.slice(0, 4).map(x => `<div class="row-item" style="cursor:default"><span class="prio">${x.kind === 'nudge' ? '⏳' : '💌'}</span><span><span class="t">${esc(x.j.title)}</span><span class="m">${esc(x.label)} · ${esc(first(x.j))}</span></span><span style="display:flex;gap:6px">${x.j.contact.whatsapp ? `<a class="chip" target="_blank" rel="noopener" data-followed="${esc(x.key)}" href="https://wa.me/${digits(x.j.contact.whatsapp)}?text=${encodeURIComponent(x.msg)}">WhatsApp</a>` : ''}${x.j.contact.email ? `<a class="chip" data-followed="${esc(x.key)}" href="mailto:${esc(x.j.contact.email)}?subject=${encodeURIComponent(x.j.title)}&body=${encodeURIComponent(x.msg)}">Email</a>` : ''}<button class="chip" style="border:0" data-followed="${esc(x.key)}" aria-label="Dismiss">✕</button></span></div>`).join('')}</div></section>`;
   }
+  function weeklyCard() {
+    const tmr = new Date(C.today0().getTime() + C.DAY);
+    if (!C.isRestDay(tmr) || new Date().getHours() < 12) return '';
+    const wk = Date.now() - 7 * C.DAY, st = S();
+    const shipped = st.jobs.filter(j => j.status === 'delivered' && (j.history || []).some(h => h.status === 'delivered' && new Date(h.at) > wk));
+    const pub = st.work.filter(w => (w.status === 'Published' || w.status === 'Approved') && C.daysUntil(w.date) >= -7 && C.daysUntil(w.date) <= 0);
+    const mins = st.focusLog.filter(f => new Date(f.at) > wk).reduce((a, f) => a + f.min, 0);
+    const next = C.items().filter(i => !i.done && C.daysUntil(i.due) >= 0 && C.daysUntil(i.due) <= 9).sort((a, b) => b.score - a.score).slice(0, 3);
+    return `<section class="card pad" style="background:linear-gradient(160deg,color-mix(in srgb,var(--gold) 18%,var(--card)),var(--card) 70%)"><p class="eyebrow">Weekly Selah · before you rest</p>
+      <p class="display" style="font-size:28px;margin:8px 0">${shipped.length + pub.length} piece${shipped.length + pub.length === 1 ? '' : 's'} finished, ${Math.round(mins / 60)}h of deep work.</p>
+      ${shipped.concat(pub).length ? `<p class="muted" style="font-size:14px;margin:0">${[...shipped.map(j => j.title), ...pub.map(C.workTitle)].map(esc).join(' · ')}</p>` : ''}
+      ${next.length ? `<p style="font-size:14px;margin:12px 0 0"><b>Waiting after rest:</b> ${next.map(i => esc(i.title)).join(', ')}. They’ll keep.</p>` : ''}
+      <p style="font-size:14px;margin:12px 0 0;font-style:italic">Thank God for what was done. Hand Him what wasn’t. Then close the laptop.</p></section>`;
+  }
   function todayPlanCard() {
     const p = C.plan(1).days[0];
     if (p.rest) return '';
@@ -454,6 +469,7 @@
       </dl>
       ${b && b.summary ? `<p class="eyebrow">Brief · ${b.completeness || 0}% complete</p><div class="brief-md">${esc(b.summary)}</div>` : ''}
       <div class="field"><label for="jnotes">Notes</label><textarea id="jnotes" class="input" data-notes="${esc(id)}" placeholder="Ideas, feedback, decisions…">${esc(j.notes || '')}</textarea></div>
+      ${j.status === 'new' && j.source === 'client' ? `<div class="actions" style="margin-top:0"><button class="btn btn-primary" data-act="accept" data-id="${esc(id)}">Accept & reply</button><button class="btn" data-act="decline" data-id="${esc(id)}">Decline kindly</button></div>` : ''}
       <div class="actions">
         <button class="btn btn-ember" data-act="deliver" data-id="${esc(id)}">${j.source === 'personal' ? 'Mark done' : 'Done → deliver'}</button>
         <button class="btn" data-act="focus-on" data-id="${esc(id)}">Focus</button>
@@ -486,6 +502,17 @@
       j.quote = total; j.revisionLimit = rev; C.save();
     };
     ['qbase', 'qmult', 'qrev'].forEach(x => $('#' + x).addEventListener('input', upd)); upd();
+  }
+  function openReply(id, accept) {
+    const j = findItem(id).ref, due = C.parseDate(j.due)?.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    const plan = C.plan(14), fits = !plan.atRisk.length;
+    const msg = accept
+      ? `Hi ${first(j)}, thank you for the brief for ${j.title}. I’ve got it and it’s in my schedule for ${due || 'the date we agreed'}.${j.trackCode ? ` You can follow progress any time with your code ${j.trackCode}.` : ''} I’ll be in touch if I have questions.`
+      : `Hi ${first(j)}, thank you so much for thinking of me for ${j.title}. I’m fully booked around ${due || 'that date'} and I wouldn’t be able to give it the care it deserves. If the date can move, I’d love to help — otherwise I hope it goes beautifully.`;
+    openSheet(`<p class="eyebrow">${accept ? 'Accept' : 'Decline'}</p><h2>${accept ? 'Say yes well' : 'Say no kindly'}</h2>
+      ${accept && !fits ? `<p style="color:var(--rose);font-size:14px;margin:0">Heads up: your next two weeks already have work at risk. Accepting adds load.</p>` : ''}
+      <div class="field"><label for="rmsg">Message</label><textarea id="rmsg" class="input" style="min-height:150px">${esc(msg)}</textarea></div>
+      <div class="actions">${j.contact?.whatsapp ? `<button class="btn btn-ember" data-act="reply-send" data-how="wa" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">WhatsApp</button>` : ''}${j.contact?.email ? `<button class="btn" data-act="reply-send" data-how="mail" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">Email</button>` : ''}<button class="btn" data-act="reply-send" data-how="copy" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">Copy</button></div>`, 'reply');
   }
   function openDeliver(id) {
     const it = findItem(id), j = it.ref;
@@ -676,6 +703,7 @@
     audio = { ctx };
   }
   function chime(n = 1) {
+    try { navigator.vibrate?.(Array(n).fill([180, 120]).flat()); } catch {}
     try { const ctx = new (window.AudioContext || window.webkitAudioContext)(); for (let k = 0; k < n; k++) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 660 + k * 220; o.type = 'sine'; g.gain.setValueAtTime(0, ctx.currentTime + k * .35); g.gain.linearRampToValueAtTime(.2, ctx.currentTime + k * .35 + .02); g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + k * .35 + 1.6); o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + k * .35); o.stop(ctx.currentTime + k * .35 + 1.7); } setTimeout(() => ctx.close(), 3000); } catch {}
   }
 
@@ -781,6 +809,15 @@
       case 'timer-stop': stopTimer(); break;
       case 'deliver': openDeliver(d.id); break;
       case 'quote': openQuote(d.id); break;
+      case 'accept': openReply(d.id, true); break;
+      case 'decline': openReply(d.id, false); break;
+      case 'reply-send': {
+        const j = findItem(d.id).ref, msg = $('#rmsg').value;
+        if (d.how === 'wa') window.open(`https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+        if (d.how === 'mail') location.href = `mailto:${j.contact.email}?subject=${encodeURIComponent(j.title)}&body=${encodeURIComponent(msg)}`;
+        if (d.how === 'copy') await navigator.clipboard.writeText(msg).catch(() => {});
+        setJobStatus(j, d.ok === '1' ? 'accepted' : 'archived'); closeSheet(); render(); toast(d.ok === '1' ? 'Accepted and scheduled' : 'Declined with grace'); break;
+      }
       case 'quote-wa': { const j = findItem(d.id).ref; window.open(`https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent($('#qmsg').value)}`, '_blank', 'noopener'); API.upsertJob(j).catch(() => {}); break; }
       case 'send-email': doDeliver(d.id, 'email'); break;
       case 'send-wa': doDeliver(d.id, 'wa'); break;
