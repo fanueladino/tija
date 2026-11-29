@@ -625,7 +625,7 @@
   function nativeConfigure() {
     if (!window.SelahNative) return;
     const names = [S().settings.name, ...(S().settings.aliases || '').split(',')].map(x => (x || '').trim()).filter(Boolean).join(',');
-    try { SelahNative.configure(JSON.stringify({ api: API.isDemo() ? '' : API.apiUrl(), token: API.token() || '', names })); } catch {}
+    try { SelahNative.configure(JSON.stringify({ api: API.isDemo() ? '' : API.apiUrl(), token: API.token() || '', names, notify: !!S().settings.notify })); } catch {}
   }
   function catcherCard() {
     let st = {}; try { st = JSON.parse(SelahNative.status()); } catch {}
@@ -1128,7 +1128,7 @@
     if (d.toggle) {
       const k = d.toggle, st = S();
       if (k === 'notify' && !st.settings.notify && !(await askNotify())) { toast('Notifications are blocked in settings'); return; }
-      st.settings[k] = !st.settings[k]; C.save(); C.touch(); t.setAttribute('aria-checked', st.settings[k]); if (k === 'notify') scheduleAlerts(); return;
+      st.settings[k] = !st.settings[k]; C.save(); C.touch(); t.setAttribute('aria-checked', st.settings[k]); if (k === 'notify') { scheduleAlerts(); nativeConfigure(); } return;
     }
     if (d.share) { share(d.share, d.label); return; }
     if (d.copy) { await navigator.clipboard.writeText(d.copy).catch(() => {}); toast('Copied'); return; }

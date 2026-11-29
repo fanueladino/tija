@@ -1,5 +1,5 @@
 // Tija service worker: offline shell, network-first for pages, never caches API calls.
-const V = 'tija-v27';
+const V = 'tija-v28';
 const SHELL = ['./', 'index.html', 'brief.html', 'track.html', 'privacy.html', 'shared/tokens.css', 'shared/config.js', 'shared/api.js', 'owner/app.css', 'owner/core.js', 'owner/app.js', 'manifest.webmanifest', 'icons/icon.svg', 'favicon.ico', 'icons/icon-192.png', 'fonts/GeistSerif-VF.woff2', 'fonts/Geist-VF.woff2', 'fonts/GeistMono-VF.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => Promise.allSettled(SHELL.map(u => c.add(new Request(u, { cache: 'reload' }))))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
