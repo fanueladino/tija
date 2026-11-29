@@ -233,27 +233,26 @@
             ${weekPlanCard()}
             ${radarCard()}
             <section class="card">
-              <div class="pad" style="padding-bottom:0"><p class="eyebrow">Ebenezer stones · ${new Date().getFullYear()}</p><p class="muted" style="font-size:0.8125rem;margin:4px 0 0">“Thus far the LORD has helped us.” 1 Samuel 7:12</p></div>
-              <div class="stones" aria-label="${stones.length} finished pieces">${stones.map(s => `<span class="stone ${s.source === 'work' ? 'work' : ''}" title="${esc(s.title)}"></span>`).join('') || '<span class="muted" style="font-size:0.875rem">Your first stone is one delivery away.</span>'}</div>
+              <div class="pad" style="padding-bottom:0"><p class="eyebrow">Ebenezer stones · <span class="num">${stones.length}</span></p></div>
+              <div class="stones" aria-label="${stones.length} finished pieces" title="Thus far the LORD has helped us. 1 Samuel 7:12">${stones.map(s => `<span class="stone ${s.source === 'work' ? 'work' : ''}" title="${esc(s.title)}"></span>`).join('') || '<span class="muted" style="font-size:0.875rem">“Thus far the LORD has helped us.”</span>'}</div>
             </section>
           </div>
           <div class="grid">
             <section class="card pad">
               <p class="eyebrow">Rest</p>
               <p class="display" style="font-size:1.875rem;margin:8px 0 4px">${rr.daysSinceRest === 0 ? 'Rested.' : `${rr.daysSinceRest} day${rr.daysSinceRest > 1 ? 's' : ''} since rest`}</p>
-              <p class="muted" style="margin:0 0 12px;font-size:.875rem">${rr.focusHoursWeek}h deep work this week</p>
+              ${rr.focusHoursWeek ? `<p class="muted" style="margin:0 0 12px;font-size:.875rem">${rr.focusHoursWeek}h deep work this week</p>` : ''}
               <div class="meter" aria-label="Rest debt"><i style="width:${Math.min(100, rr.debt)}%"></i></div>
               
-              <button class="btn" style="margin-top:12px;width:100%" data-act="rested">I rested today</button>
+              ${rr.daysSinceRest ? '<button class="btn" style="margin-top:12px;width:100%" data-act="rested">I rested today</button>' : ''}
             </section>
             <section class="card">
-              <div class="pad" style="padding-bottom:0"><p class="eyebrow">Prayer bells</p></div>
-              <div class="set-group">${bells.map(b => `<div class="set-row"><div class="l"><b>${b.label}</b></div><input type="time" class="input" style="width:auto;min-height:40px" data-bell="${b.id}" value="${b.at}" aria-label="${b.label} time"></div>`).join('')}
-              <div class="set-row"><div class="l"><b>Bells on</b></div><button class="switch" role="switch" aria-checked="${st.settings.bellsOn}" data-toggle="bellsOn" aria-label="Prayer bells"></button></div></div>
+              <div class="pad bells-head"><p class="eyebrow">Prayer bells</p><button class="switch" role="switch" aria-checked="${st.settings.bellsOn}" data-toggle="bellsOn" aria-label="Prayer bells"></button></div>
+              <div class="bell-pills ${st.settings.bellsOn ? '' : 'off'}">${bells.map(b => `<label class="bell-pill"><span>${b.label}</span><input type="time" data-bell="${b.id}" value="${b.at}" aria-label="${b.label} time"></label>`).join('')}</div>
             </section>
             <section class="card pad">
               <p class="eyebrow">Reflections</p>
-              ${st.journal.slice(-3).reverse().map(j => `<p style="margin:10px 0 0;font-size:0.875rem"><b>${new Date(j.at).toLocaleDateString(undefined, { weekday: 'short' })}:</b> ${esc(j.wins.filter(Boolean).join(' · ') || '—')}${j.thanks ? ` <span class="muted">· grateful for ${esc(j.thanks)}</span>` : ''}</p>`).join('') || '<p class="muted" style="font-size:0.875rem;margin:8px 0 0">Your shutdown notes will appear here.</p>'}
+              ${st.journal.slice(-1).map(j => `<p style="margin:10px 0 0;font-size:0.875rem"><b>${new Date(j.at).toLocaleDateString(undefined, { weekday: 'short' })}:</b> ${esc(j.wins.filter(Boolean).join(' · ') || '—')}${j.thanks ? ` <span class="muted">· grateful for ${esc(j.thanks)}</span>` : ''}</p>`).join('') || '<p class="muted" style="font-size:0.875rem;margin:8px 0 0">Your shutdown notes will appear here.</p>'}
               <button class="btn" style="margin-top:12px;width:100%" data-act="shutdown">Close the day</button>
             </section>
           </div>
