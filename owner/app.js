@@ -168,7 +168,7 @@
           </section>` : ''}
           ${needsYouCard(its)}
           <div class="section-h"><h2>Next</h2><button class="link" data-nav="work">All →</button></div>
-          <section class="card list">${top.slice(1, 5).map(rowItem).join('') || empty('All clear', 'Rest, or make something for joy.')}</section>
+          <section class="card list">${top.slice(1).filter(i => !(i.status === 'new' && i.source === 'client')).slice(0, 4).map(rowItem).join('') || empty('All clear', 'Rest, or make something for joy.')}</section>
         </div>
         <div class="grid">
           <section class="card"><div class="timeline">${todayTimeline()}</div></section>
@@ -291,15 +291,15 @@
                 <div class="set-row"><div class="l"><b>App lock</b></div><button class="btn" data-act="pin">${st.settings.pinHash ? 'Change' : 'Set PIN'}</button></div>
               </div>
             </section>
-            <section class="card pad">
-              <p class="eyebrow">Install Selah</p>
-              <dl class="kv" style="grid-template-columns:90px 1fr;margin-bottom:0">
-                <dt>iPhone</dt><dd>Open in Safari → Share → <b>Add to Home Screen</b>. Then turn on Notifications here.</dd>
-                <dt>Android</dt><dd>Open in Chrome → ⋮ → <b>Install app</b>.</dd>
-                <dt>Mac</dt><dd>Safari → File → <b>Add to Dock</b> (or Chrome → Install). Bells and nudges arrive in Notification Centre.</dd>
-              </dl>
+            ${matchMedia('(display-mode: standalone)').matches || navigator.standalone ? '' : `<section class="card pad">
+              <details class="install-d"><summary><span class="eyebrow" style="margin:0">Install Selah</span><span class="muted" style="margin-left:auto;font-size:.8125rem">How</span></summary>
+              <dl class="kv" style="grid-template-columns:76px 1fr;margin:12px 0 0">
+                <dt>iPhone</dt><dd>Safari → Share → <b>Add to Home Screen</b></dd>
+                <dt>Android</dt><dd>Chrome → ⋮ → <b>Install app</b></dd>
+                <dt>Mac</dt><dd>Safari → File → <b>Add to Dock</b></dd>
+              </dl></details>
               ${installPrompt ? '<button class="btn btn-ember" style="width:100%;margin-top:12px" data-act="install">Install now</button>' : ''}
-            </section>
+            </section>`}
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Your data</p></div>
               <div class="set-group">
@@ -321,7 +321,7 @@
   function rowItem(i) {
     return `<button class="row-item" data-open="${esc(i.id)}">
       <span class="prio ${i.done ? '' : 'p' + i.p}" aria-label="${i.done ? 'Done' : 'Priority ' + i.p}">${i.done ? '✓' : 'P' + i.p}</span>
-      <span><span class="t">${esc(i.title)}</span><span class="m"><span class="src src-${i.source}" aria-hidden="true"></span>${esc(i.who)}${LOUD.has(i.status) && !(i.status === 'new' && i.source !== 'client') ? statusChip(i) : ''}</span></span>
+      <span><span class="t">${esc(i.title)}</span><span class="m"><span class="src src-${i.source}" aria-hidden="true"></span>${esc(i.who || (i.source === 'personal' ? 'Personal' : ''))}${LOUD.has(i.status) && !(i.status === 'new' && i.source !== 'client') ? statusChip(i) : ''}</span></span>
       <span class="due ${dueCls(i)}">${C.fmtDue(i.due)}</span></button>`;
   }
   function summaryLine(over, today, pct) {
