@@ -142,7 +142,7 @@
       const st = S(), its = C.items(), open = its.filter(i => !i.done);
       const over = open.filter(i => C.daysUntil(i.due) < 0), dueToday = open.filter(i => C.daysUntil(i.due) === 0);
       const week = open.filter(i => { const d = C.daysUntil(i.due); return d >= 0 && d <= 7; });
-      const top = [...open].sort((a, b) => b.score - a.score), one = top[0];
+      const top = [...open].sort((a, b) => b.score - a.score), carriedIds = new Set(C.carried().map(i => i.id)), one = top.find(i => !carriedIds.has(i.id));   // carried items already lead the page
       const name = st.settings.name ? `, <em>${esc(st.settings.name)}</em>` : '';
       const cap = C.capacity(7), pct = Math.round(cap.reduce((a, c) => a + c.load, 0) / Math.max(1, cap.reduce((a, c) => a + c.cap, 0)) * 100);
       const checkin = st.checkins[C.iso(new Date())] || {}, late = new Date().getHours() >= 16;
@@ -158,7 +158,7 @@
             ${dayRibbon()}
             <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center">
               ${API.aiReady() ? chip('ai-plan', '✦ Plan') : ''}${chip('ask', '✦ Ask')}${chip('brief-audio', '▶ Briefing')}${chip('overwhelm', 'Breathe')}${late ? chip('shutdown', 'Close the day') : ''}
-              ${!checkin.energy && !late ? `<span class="tide-mini" role="group" aria-label="How is your energy?">${[1, 2, 3, 4, 5].map(n => `<button data-energy="${n}" aria-label="Energy ${n} of 5">${['🌑', '🌘', '🌗', '🌖', '🌕'][n - 1]}</button>`).join('')}</span>` : ''}
+              ${!checkin.energy && !late ? `<span class="tide-mini" role="group" aria-label="How is your energy?"><small>Energy</small>${[1, 2, 3, 4, 5].map(n => `<button data-energy="${n}" aria-label="Energy ${n} of 5">${['🌑', '🌘', '🌗', '🌖', '🌕'][n - 1]}</button>`).join('')}</span>` : ''}
             </div>
           </section>
           ${restGate()}
@@ -366,13 +366,13 @@
     const bars = blocks.map((x, k) => { const l = pos(x.t), w = Math.max(1.5, pos(x.end) - l); return `<i class="rb-b k-${x.kind} ${x.end < now ? 'past' : ''}" style="left:${l}%;width:${w}%;--k:${Math.min(k, 8)}" title="${esc(C.fmtTime(x.t) + ' ' + x.title)}"></i>`; }).join('');
     const hrs = [8, 10, 12, 14, 16, 18, 20].map(h => `<span style="left:${(h - H0) / (H1 - H0) * 100}%">${h > 12 ? h - 12 : h}</span>`).join('');
     const h = now.getHours(), nowMark = h >= H0 && h < H1 ? `<span class="rb-now" style="left:${pos(now)}%"><em>Now</em></span>` : '';
-    if (!blocks.length && !nowMark) return '';   // nothing to show at night on an empty day
+    if (!nowMark) return '';   // the day line only makes sense during the day (7am–9pm)
     return `<div class="ribbon" role="img" aria-label="Your day: ${blocks.length} blocks between 7am and 9pm">${'<div class="rb-track">' + bars + nowMark + '</div>'}<div class="rb-hours" aria-hidden="true">${hrs}</div></div>`;
   }
   // Focus logged on an item against its effort estimate
   function ring(it) {
     const done = S().focusLog.filter(f => f.id === it.id).reduce((a, f) => a + f.min, 0) / 60, p = it.effort ? Math.min(1, done / it.effort) : 0;
-    return `<svg class="ring" viewBox="0 0 64 64" role="img" aria-label="${Math.round(p * 100)}% of the estimated time focused" style="--p:${p.toFixed(3)}"><circle class="trk" cx="32" cy="32" r="26"/><circle class="val" cx="32" cy="32" r="26"/></svg>`;
+    return `<svg class="one-ring" viewBox="0 0 64 64" role="img" aria-label="${Math.round(p * 100)}% of the estimated time focused" style="--p:${p.toFixed(3)}"><circle class="trk" cx="32" cy="32" r="26"/><circle class="val" cx="32" cy="32" r="26"/></svg>`;
   }
   // ---------- day review: what you finished, one tip when it helps, one line of old wisdom ----------
   // Quotes are word for word from public-domain translations on Project Gutenberg (free to read in full).

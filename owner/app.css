@@ -399,10 +399,10 @@ button.plain:focus-visible { outline: 2px solid var(--ember-ink); border-radius:
 .one { background: linear-gradient(160deg, color-mix(in srgb, var(--ember) 9%, var(--card)), var(--card) 60%); }
 .one-top { display: flex; gap: 16px; align-items: center; }
 .one-top h3 { font-size: 1.625rem; margin-top: 2px; }
-.ring { width: 60px; height: 60px; flex: none; transform: rotate(-90deg); overflow: visible; }
-.ring circle { fill: none; stroke-width: 5; }
-.ring .trk { stroke: var(--line); }
-.ring .val { stroke: var(--ember); stroke-linecap: round; stroke-dasharray: 163.4; stroke-dashoffset: calc(163.4 * (1 - var(--p))); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ember) 55%, transparent)); animation: ring-in 1.2s .3s var(--spring) both; }
+.one-ring { width: 60px; height: 60px; flex: none; transform: rotate(-90deg); overflow: visible; }
+.one-ring circle { fill: none; stroke-width: 5; }
+.one-ring .trk { stroke: var(--line); }
+.one-ring .val { stroke: var(--ember); stroke-linecap: round; stroke-dasharray: 163.4; stroke-dashoffset: calc(163.4 * (1 - var(--p))); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ember) 55%, transparent)); animation: ring-in 1.2s .3s var(--spring) both; }
 @keyframes ring-in { from { stroke-dashoffset: 163.4; } }
 
 .nav button[aria-current="page"] { background: color-mix(in srgb, var(--ember) 18%, transparent); color: var(--ember-ink); }
@@ -461,3 +461,8 @@ button.plain:focus-visible { outline: 2px solid var(--ember-ink); border-radius:
 .ask-hits { display: grid; gap: 8px; margin-top: 12px; }
 .ask-hit { text-align: left; border: 1px solid var(--line); background: var(--card-2); border-radius: 14px; padding: 12px 14px; display: grid; gap: 4px; }
 .ask-hit span { font-size: .8125rem; color: var(--muted); }
+
+/* fixes: one-thing meta size, labelled energy row */
+.one .row .muted { font-size: .875rem; }
+.tide-mini { align-items: center; }
+.tide-mini small { font: 500 .6875rem var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
