@@ -34,6 +34,7 @@
     if (location.hash === '#focus') view = 'focus';
     render();
     if (location.hash === '#add') openQuickAdd();
+    if (!S().settings.onboarded) welcome();
     if (S().settings.pinHash) lock();
     document.addEventListener('visibilitychange', () => { if (document.hidden) S()._hiddenAt = Date.now(); else { if (S().settings.pinHash && S()._hiddenAt && Date.now() - S()._hiddenAt > S().settings.lockAfterMin * 6e4) lock(); tick(); } });
     setInterval(tick, 30e3); tick();
@@ -81,26 +82,50 @@
   function paintSync() { const d = $('.sync-dot'); if (d) d.className = 'sync-dot ' + ({ busy: 'busy', ok: 'ok', err: 'err' }[syncState] || ''); }
 
   // ---------- render ----------
+  let lastView = null;
   function render() {
-    const app = $('#app');
+    const app = $('#app'), entering = lastView !== view; lastView = view;
     app.innerHTML = `
       <div class="glow" aria-hidden="true"></div>
       <header class="top">
         <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>Selah</span></div>
         <div class="top-actions">
-          <button class="icon-btn" data-act="pray" aria-label="Pause and pray">${I.pray}</button>
-          <button class="icon-btn" data-act="sync" aria-label="Sync now"><span class="sync-dot" aria-hidden="true"></span></button>
+          <button class="pause-btn" data-act="pray">${I.pray}<span>Pause</span></button>
+          <button class="icon-btn" data-act="sync" aria-label="Sync now">${I.sync}<span class="sync-dot" aria-hidden="true"></span></button>
         </div>
       </header>
       ${API.isDemo() ? `<div class="demo-banner" role="note">Demo mode: everything stays on this device. <button data-act="connect">Connect your Google backend</button></div>` : ''}
       <main id="main" class="view">${VIEWS[view]()}</main>
       <nav class="nav" aria-label="Sections">
-        ${navBtn('today', 'Today')}${navBtn('work', 'Work')}${navBtn('focus', 'Focus')}${navBtn('rhythm', 'Rhythm')}${navBtn('more', 'More')}
+        ${navBtn('today', 'Today')}${navBtn('work', 'Work')}${navBtn('focus', 'Focus')}${navBtn('rhythm', 'Rhythm')}${navBtn('more', 'Studio')}
       </nav>
       ${view !== 'focus' ? `<button class="fab" data-act="quick" aria-label="Quick add (Ctrl K)">${I.plus}</button>` : ''}
       <div class="toasts" aria-live="polite"></div>`;
     paintSync();
     if (view === 'focus') paintTimer();
+    choreograph(entering);
+  }
+  // Apple-style: stagger cards/rows on entry, rise headline words, count up stats, scroll-reveal the rest
+  function choreograph(entering) {
+    const main = $('#main'); if (!main) return;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const vh = innerHeight;
+    main.querySelectorAll('.card, .section-h').forEach((c, i) => { c.style.setProperty('--i', Math.min(i, 8)); if (c.getBoundingClientRect().top > vh) c.classList.add('below'); });
+    main.querySelectorAll('.card').forEach(card => card.querySelectorAll('.row-item').forEach((r, j) => r.style.setProperty('--j', Math.min(j, 8))));
+    if (!entering || reduce) return;
+    main.classList.add('enter'); setTimeout(() => main.classList.remove('enter'), 1400);
+    const h = main.querySelector('.hero h1');
+    if (h) { let w = 0; h.innerHTML = h.innerHTML.split(/(<[^>]+>|\s+)/).map(t => !t || /^</.test(t) ? t : /^\s+$/.test(t) ? t : `<span class="w" style="--w:${w++}">${t}</span>`).join(''); h.classList.add('words'); }
+    main.querySelectorAll('.stat b, [data-count]').forEach(el => {
+      const end = parseFloat(el.textContent); if (!(end > 0)) return; const t0 = performance.now(), dur = 700 + end * 30;
+      const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(end * e); if (k < 1) requestAnimationFrame(step); };
+      el.textContent = '0'; requestAnimationFrame(step);
+    });
+  }
+  function go(v) {
+    let ran = false; const fn = () => { if (ran) return; ran = true; view = v; closeSheet(true); render(); window.scrollTo({ top: 0 }); };
+    if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return fn();
+    const t = document.startViewTransition(fn); setTimeout(() => { if (!ran) { t.skipTransition?.(); fn(); } }, 400);   // never let a stalled transition block navigation
   }
   const navBtn = (v, l) => `<button data-nav="${v}" ${view === v ? 'aria-current="page"' : ''}>${I[v]}<span>${l}</span></button>`;
 
@@ -167,7 +192,7 @@
             ${pct > 100 ? sayNoCard(top) : ''}
           </section>
           ${weeklyCard()}
-          ${new Date().getHours() >= 16 ? `<button class="card pad" data-act="shutdown" style="text-align:left;border:1px solid var(--line)"><p class="eyebrow">Close the day</p><p class="display" style="font-size:24px;margin-top:6px">Shutdown ritual →</p><p class="muted" style="margin:4px 0 0;font-size:14px">Three wins, one thank-you, tomorrow’s top three. Then stop.</p></button>` : ''}
+          ${new Date().getHours() >= 16 ? `<button class="card pad" data-act="shutdown" style="text-align:left;border:1px solid var(--line)"><p class="eyebrow">Close the day</p><p class="display" style="font-size:1.5rem;margin-top:6px">Shutdown ritual →</p><p class="muted" style="margin:4px 0 0;font-size:0.875rem">Three wins, one thank-you, tomorrow’s top three. Then stop.</p></button>` : ''}
         </div>
       </div>`;
     },
@@ -180,7 +205,7 @@
       const sorted = [...list].sort((a, b) => (C.daysUntil(a.due) ?? 999) - (C.daysUntil(b.due) ?? 999) || b.score - a.score);
       const fb = (k, l) => `<button data-filter="${k}" aria-pressed="${filter === k}">${l}</button>`;
       return `
-        <div class="section-h" style="margin-top:0"><h2 style="font-size:40px">Work</h2><span class="muted num">${list.length}</span></div>
+        <div class="section-h" style="margin-top:0"><h2 style="font-size:2.5rem">Work</h2><span class="muted num">${list.length}</span></div>
         <div class="filters" role="group" aria-label="Filter">${fb('all', 'Everything')}${fb('client', 'Clients')}${fb('work', 'YouVersion')}${fb('personal', 'Personal')}${fb('review', 'In review')}${fb('done', 'Done')}</div>
         ${filter === 'done' ? `<section class="card list">${sorted.map(rowItem).join('') || empty('Nothing finished yet', 'Your stones will gather here.')}</section>` :
         groups.map(([g, fn]) => { const rows = sorted.filter(fn); return rows.length ? `<div class="section-h"><h2>${g}</h2><span class="muted num">${rows.length}</span></div><section class="card list">${rows.map(rowItem).join('')}</section>` : ''; }).join('') || `<section class="card">${empty('All clear', 'Nothing here. Tap + to add something.')}</section>`}`;
@@ -192,7 +217,7 @@
       return `
       <div class="focus">
         <div class="modes" role="group" aria-label="Focus method">${Object.entries(MODES).map(([k, m]) => `<button data-mode="${k}" aria-pressed="${timer.mode === k}">${m.label}</button>`).join('')}</div>
-        <p class="muted" style="margin:-6px 0 0;font-size:14px" id="modeWhy">${MODES[timer.mode].why}${energy && timer.phase === 'idle' ? ' · ' + tideAdvice(energy, true) : ''}</p>
+        <p class="muted" style="margin:-6px 0 0;font-size:0.875rem" id="modeWhy">${MODES[timer.mode].why}${energy && timer.phase === 'idle' ? ' · ' + tideAdvice(energy, true) : ''}</p>
         <div class="ring" id="ring">
           <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="var(--line)" stroke-width="2"/><circle id="arc" cx="50" cy="50" r="46" fill="none" stroke="var(--sky)" stroke-width="3" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="0"/></svg>
           <div><div class="time num" id="clock" role="timer" aria-live="off">25:00</div><div class="lbl" id="phase">Ready</div></div>
@@ -206,7 +231,7 @@
           <button class="btn" data-act="timer-stop">Stop</button>
         </div>
         <div class="sounds" role="group" aria-label="Ambient sound">${['off', 'brown', 'rain', 'hum'].map(s => `<button class="chip" data-sound="${s}" aria-pressed="${(timer.sound || 'off') === s}" style="min-height:36px;border:1px solid var(--line)">${{ off: 'Silence', brown: 'Brown noise', rain: 'Rain', hum: 'Warm hum' }[s]}</button>`).join('')}</div>
-        <p class="muted" style="font-size:13px;max-width:40ch">Today: <b class="num">${Math.round(C.focusMinutes(C.iso(new Date())))}</b> focused minutes. Your screen stays awake while the timer runs.</p>
+        <p class="muted" style="font-size:0.8125rem;max-width:40ch">Today: <b class="num">${Math.round(C.focusMinutes(C.iso(new Date())))}</b> focused minutes. Your screen stays awake while the timer runs.</p>
       </div>`;
     },
 
@@ -217,27 +242,27 @@
       const bells = C.BELLS.map(b => ({ ...b, at: st.settings.bells[b.id] }));
       const upcomingRest = cap.filter(c => c.rest).slice(0, 4);
       return `
-        <div class="section-h" style="margin-top:0"><h2 style="font-size:40px">Rhythm</h2></div>
+        <div class="section-h" style="margin-top:0"><h2 style="font-size:2.5rem">Rhythm</h2></div>
         <div class="grid grid-2">
           <div class="grid">
             <section class="card">
-              <div class="pad" style="padding-bottom:0"><p class="eyebrow">Load vs capacity · 14 days</p><p class="muted" style="font-size:13px;margin:4px 0 0">Bars show planned hours against your focus hours. Striped days are rest.</p></div>
+              <div class="pad" style="padding-bottom:0"><p class="eyebrow">Load vs capacity · 14 days</p><p class="muted" style="font-size:0.8125rem;margin:4px 0 0">Bars show planned hours against your focus hours. Striped days are rest.</p></div>
               <div class="cap" role="img" aria-label="Fourteen day load chart">${cap.map((c, i) => `<div class="cap-col ${i === 0 ? 'today' : ''}" title="${c.date.toDateString()}: ${c.load.toFixed(1)}h of ${c.cap.toFixed(1)}h${c.rest ? ' · ' + esc(c.rest) : ''}"><div class="cap-bar ${c.rest ? 'rest' : c.ratio > 1 ? 'over' : c.ratio > .8 ? 'high' : ''}" style="height:${c.rest ? 100 : Math.max(6, Math.min(100, c.ratio / maxR * 100))}%">${c.rest ? '' : `<i style="height:100%"></i>`}</div><span>${'SMTWTFS'[c.date.getDay()]}</span><span>${c.date.getDate()}</span></div>`).join('')}</div>
               <div class="pad">${capInsight(cap)}</div>
             </section>
             ${weekPlanCard()}
             <section class="card">
-              <div class="pad" style="padding-bottom:0"><p class="eyebrow">Ebenezer stones · ${new Date().getFullYear()}</p><p class="muted" style="font-size:13px;margin:4px 0 0">“Thus far the LORD has helped us.” — 1 Samuel 7:12. One stone for every finished piece.</p></div>
-              <div class="stones" aria-label="${stones.length} finished pieces">${stones.map(s => `<span class="stone ${s.source === 'work' ? 'work' : ''}" title="${esc(s.title)}"></span>`).join('') || '<span class="muted" style="font-size:14px">Your first stone is one delivery away.</span>'}</div>
+              <div class="pad" style="padding-bottom:0"><p class="eyebrow">Ebenezer stones · ${new Date().getFullYear()}</p><p class="muted" style="font-size:0.8125rem;margin:4px 0 0">“Thus far the LORD has helped us.” — 1 Samuel 7:12. One stone for every finished piece.</p></div>
+              <div class="stones" aria-label="${stones.length} finished pieces">${stones.map(s => `<span class="stone ${s.source === 'work' ? 'work' : ''}" title="${esc(s.title)}"></span>`).join('') || '<span class="muted" style="font-size:0.875rem">Your first stone is one delivery away.</span>'}</div>
             </section>
           </div>
           <div class="grid">
             <section class="card pad">
               <p class="eyebrow">Rest</p>
-              <p class="display" style="font-size:30px;margin:8px 0 4px">${rr.daysSinceRest === 0 ? 'Rested recently.' : `${rr.daysSinceRest} day${rr.daysSinceRest > 1 ? 's' : ''} since full rest.`}</p>
-              <p class="muted" style="margin:0 0 12px;font-size:14px">${rr.focusHoursWeek}h focused in 7 days (rhythm: ${rr.weekCap}h). ${rr.debt > 30 ? 'You’re running on reserve. Protect your next rest day.' : 'You’re in a healthy rhythm.'}</p>
+              <p class="display" style="font-size:1.875rem;margin:8px 0 4px">${rr.daysSinceRest === 0 ? 'Rested recently.' : `${rr.daysSinceRest} day${rr.daysSinceRest > 1 ? 's' : ''} since full rest.`}</p>
+              <p class="muted" style="margin:0 0 12px;font-size:0.875rem">${rr.focusHoursWeek}h focused in 7 days (rhythm: ${rr.weekCap}h). ${rr.debt > 30 ? 'You’re running on reserve. Protect your next rest day.' : 'You’re in a healthy rhythm.'}</p>
               <div class="meter" aria-label="Rest debt"><i style="width:${Math.min(100, rr.debt)}%"></i></div>
-              <p class="muted" style="font-size:13px;margin:12px 0 0">Coming rest: ${upcomingRest.map(c => `<b>${c.date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</b> (${esc(c.rest)})`).join(', ') || 'none in 14 days — add one.'}</p>
+              <p class="muted" style="font-size:0.8125rem;margin:12px 0 0">Coming rest: ${upcomingRest.map(c => `<b>${c.date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</b> (${esc(c.rest)})`).join(', ') || 'none in 14 days — add one.'}</p>
               <button class="btn" style="margin-top:12px;width:100%" data-act="rested">I rested today</button>
             </section>
             <section class="card">
@@ -247,7 +272,7 @@
             </section>
             <section class="card pad">
               <p class="eyebrow">This week’s reflections</p>
-              ${st.journal.slice(-3).reverse().map(j => `<p style="margin:10px 0 0;font-size:14px"><b>${new Date(j.at).toLocaleDateString(undefined, { weekday: 'short' })}:</b> ${esc(j.wins.filter(Boolean).join(' · ') || '—')}${j.thanks ? ` <span class="muted">· grateful for ${esc(j.thanks)}</span>` : ''}</p>`).join('') || '<p class="muted" style="font-size:14px;margin:8px 0 0">Your shutdown notes will appear here.</p>'}
+              ${st.journal.slice(-3).reverse().map(j => `<p style="margin:10px 0 0;font-size:0.875rem"><b>${new Date(j.at).toLocaleDateString(undefined, { weekday: 'short' })}:</b> ${esc(j.wins.filter(Boolean).join(' · ') || '—')}${j.thanks ? ` <span class="muted">· grateful for ${esc(j.thanks)}</span>` : ''}</p>`).join('') || '<p class="muted" style="font-size:0.875rem;margin:8px 0 0">Your shutdown notes will appear here.</p>'}
               <button class="btn" style="margin-top:12px;width:100%" data-act="shutdown">Close the day</button>
             </section>
           </div>
@@ -258,11 +283,11 @@
       const st = S(), base = location.href.replace(/[^/]*$/, '');
       const links = [['church', 'Church'], ['youversion', 'YouVersion staff'], ['logo', 'Logo'], ['business', 'Business'], ['event', 'Event'], ['social', 'Social media'], ['print', 'Print'], ['video', 'Video'], ['', 'Let them choose']];
       return `
-        <div class="section-h" style="margin-top:0"><h2 style="font-size:40px">More</h2></div>
+        <div class="section-h" style="margin-top:0"><h2 style="font-size:2.5rem">Studio</h2></div>
         <div class="grid grid-2">
           <div class="grid">
             <section class="card">
-              <div class="pad" style="padding-bottom:0"><p class="eyebrow">Brief links to send</p><p class="muted" style="font-size:13px;margin:4px 0 0">Each link asks only the questions that matter for that kind of job.</p></div>
+              <div class="pad" style="padding-bottom:0"><p class="eyebrow">Brief links to send</p><p class="muted" style="font-size:0.8125rem;margin:4px 0 0">Each link asks only the questions that matter for that kind of job.</p></div>
               <div class="links-grid">${links.map(([k, l]) => `<button class="link-card" data-share="${base}brief.html${k ? '?type=' + k : ''}" data-label="${l}"><b>${l}</b><small>Copy or share</small></button>`).join('')}</div>
               <div class="pad" style="padding-top:0"><button class="btn" style="width:100%" data-act="org-link">Make a link for a specific client…</button></div>
             </section>
@@ -283,7 +308,6 @@
                 <div class="set-row"><div class="l"><b>Focus hours a day</b><small>Real deep-work hours, not office hours</small></div><input class="input" type="number" min="1" max="12" style="width:84px" data-setting="focusHours" value="${st.settings.focusHours}" aria-label="Focus hours"></div>
                 <div class="set-row"><div class="l"><b>Sabbath / rest day</b><small>Never scheduled, always protected</small></div><select class="input" style="width:140px" data-setting="restDay" aria-label="Rest day">${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => `<option value="${i}" ${+st.settings.restDay === i ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
                 <div class="set-row"><div class="l"><b>Safety buffer</b><small>Days before a client deadline you aim to finish</small></div><input class="input" type="number" min="0" max="5" style="width:84px" data-setting="bufferDays" value="${st.settings.bufferDays}" aria-label="Buffer days"></div>
-                <div class="set-row"><div class="l"><b>Theme</b></div><select class="input" style="width:140px" data-setting="theme" aria-label="Theme">${['auto', 'light', 'dark'].map(t => `<option ${st.settings.theme === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
                 <div class="set-row"><div class="l"><b>App lock</b><small>${st.settings.pinHash ? 'PIN set' : 'Add a 4-digit PIN'}</small></div><button class="btn" data-act="pin">${st.settings.pinHash ? 'Change' : 'Set PIN'}</button></div>
               </div>
             </section>
@@ -300,7 +324,7 @@
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Your data</p></div>
               <div class="set-group">
                 <div class="set-row"><div class="l"><b>Export my data</b><small>A JSON file of everything on this device</small></div><button class="btn" data-act="export">Export</button></div>
-                <div class="set-row"><div class="l"><b>Delete all my data</b><small>Clears this device. Your Google sheets stay.</small></div><button class="btn" data-act="wipe" style="color:var(--rose)">Delete</button></div>
+                <div class="set-row"><div class="l"><b>Delete all my data</b><small>Clears this device. Your Google sheets stay.</small></div><button class="btn" data-act="wipe" style="color:var(--rose-ink)">Delete</button></div>
                 <div class="set-row"><div class="l"><b>Privacy</b><small>What clients agree to when they send a brief</small></div><a class="btn" href="privacy.html">Read</a></div>
               </div>
             </section>
@@ -345,14 +369,14 @@
   }
   function capInsight(cap) {
     const over = cap.filter(c => !c.rest && c.ratio > 1);
-    if (!over.length) return `<p style="margin:0;font-size:14px">You have margin across the next two weeks. <span class="muted">Margin is where good ideas live.</span></p>`;
+    if (!over.length) return `<p style="margin:0;font-size:0.875rem">You have margin across the next two weeks. <span class="muted">Margin is where good ideas live.</span></p>`;
     const first = over[0];
-    return `<p style="margin:0;font-size:14px"><b>${first.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric' })}</b> is over capacity (${first.load.toFixed(1)}h of ${first.cap.toFixed(1)}h). ${over.length > 1 ? `${over.length - 1} more day${over.length > 2 ? 's' : ''} too. ` : ''}Start the biggest piece earlier, or move something.</p>`;
+    return `<p style="margin:0;font-size:0.875rem"><b>${first.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric' })}</b> is over capacity (${first.load.toFixed(1)}h of ${first.cap.toFixed(1)}h). ${over.length > 1 ? `${over.length - 1} more day${over.length > 2 ? 's' : ''} too. ` : ''}Start the biggest piece earlier, or move something.</p>`;
   }
   function sayNoCard(top) {
     const cand = [...top].reverse().find(i => i.source === 'client' && i.status !== 'review' && i.ref.contact);
-    if (!cand) return `<p class="muted" style="font-size:13px;margin:10px 0 0">You’re over capacity. Consider moving a personal task.</p>`;
-    return `<p style="font-size:13px;margin:10px 0 0">You’re over capacity. The lowest-priority client piece is <b>${esc(cand.title)}</b>.</p><button class="btn" style="margin-top:8px;width:100%" data-act="reschedule" data-id="${esc(cand.id)}">Draft a kind reschedule message</button>`;
+    if (!cand) return `<p class="muted" style="font-size:0.8125rem;margin:10px 0 0">You’re over capacity. Consider moving a personal task.</p>`;
+    return `<p style="font-size:0.8125rem;margin:10px 0 0">You’re over capacity. The lowest-priority client piece is <b>${esc(cand.title)}</b>.</p><button class="btn" style="margin-top:8px;width:100%" data-act="reschedule" data-id="${esc(cand.id)}">Draft a kind reschedule message</button>`;
   }
 
   function restGate() {
@@ -363,7 +387,7 @@
     const [v, ref] = night ? ['In peace I will lie down and sleep, for you alone, LORD, make me dwell in safety.', 'Psalm 4:8'] : C.verseFor(k + 'sabbath');
     return `<section class="card hero" style="min-height:60dvh;display:grid;place-items:center;text-align:center">
       <div><p class="eyebrow">${night ? 'Night' : esc(rest)}</p><h1 style="margin:10px 0">${night ? 'Rest <em>well</em>.' : 'A day to <em>rest</em>.'}</h1>
-      <p class="verse display" style="font-style:italic;font-size:26px;max-width:24ch;margin:18px auto 6px">“${esc(v)}”</p><p class="muted" style="letter-spacing:.1em;font-size:12px;text-transform:uppercase">${ref} · NIV</p>
+      <p class="verse display" style="font-style:italic;font-size:1.625rem;max-width:24ch;margin:18px auto 6px">“${esc(v)}”</p><p class="muted" style="letter-spacing:.1em;font-size:0.75rem;text-transform:uppercase">${ref} · NIV</p>
       <p class="muted" style="max-width:36ch;margin:18px auto">${night ? 'Your list will still be here in the morning. Tomorrow-you will do better work rested.' : 'Your work is safely written down. Today it does not need you.'}</p>
       <button class="btn btn-ghost" data-act="peek">I really need to look</button></div></section>`;
   }
@@ -394,27 +418,27 @@
     const mins = st.focusLog.filter(f => new Date(f.at) > wk).reduce((a, f) => a + f.min, 0);
     const next = C.items().filter(i => !i.done && C.daysUntil(i.due) >= 0 && C.daysUntil(i.due) <= 9).sort((a, b) => b.score - a.score).slice(0, 3);
     return `<section class="card pad" style="background:linear-gradient(160deg,color-mix(in srgb,var(--gold) 18%,var(--card)),var(--card) 70%)"><p class="eyebrow">Weekly Selah · before you rest</p>
-      <p class="display" style="font-size:28px;margin:8px 0">${shipped.length + pub.length} piece${shipped.length + pub.length === 1 ? '' : 's'} finished, ${Math.round(mins / 60)}h of deep work.</p>
-      ${shipped.concat(pub).length ? `<p class="muted" style="font-size:14px;margin:0">${[...shipped.map(j => j.title), ...pub.map(C.workTitle)].map(esc).join(' · ')}</p>` : ''}
-      ${next.length ? `<p style="font-size:14px;margin:12px 0 0"><b>Waiting after rest:</b> ${next.map(i => esc(i.title)).join(', ')}. They’ll keep.</p>` : ''}
-      <p style="font-size:14px;margin:12px 0 0;font-style:italic">Thank God for what was done. Hand Him what wasn’t. Then close the laptop.</p></section>`;
+      <p class="display" style="font-size:1.75rem;margin:8px 0">${shipped.length + pub.length} piece${shipped.length + pub.length === 1 ? '' : 's'} finished, ${Math.round(mins / 60)}h of deep work.</p>
+      ${shipped.concat(pub).length ? `<p class="muted" style="font-size:0.875rem;margin:0">${[...shipped.map(j => j.title), ...pub.map(C.workTitle)].map(esc).join(' · ')}</p>` : ''}
+      ${next.length ? `<p style="font-size:0.875rem;margin:12px 0 0"><b>Waiting after rest:</b> ${next.map(i => esc(i.title)).join(', ')}. They’ll keep.</p>` : ''}
+      <p style="font-size:0.875rem;margin:12px 0 0;font-style:italic">Thank God for what was done. Hand Him what wasn’t. Then close the laptop.</p></section>`;
   }
   function todayPlanCard() {
     const p = C.plan(1).days[0];
     if (p.rest) return '';
     return `<section class="card"><div class="pad" style="padding-bottom:4px"><p class="eyebrow">Today’s plan · ${p.blocks.reduce((a, b) => a + b.hrs, 0)}h</p></div>
-      ${p.blocks.length ? `<div class="list">${p.blocks.map(b => `<button class="row-item" data-open="${esc(b.id)}"><span class="prio p${b.p}">${b.hrs}h</span><span><span class="t">${esc(b.title)}</span></span><span class="src src-${b.source}"></span></button>`).join('')}</div>` : `<p class="muted pad" style="margin:0;font-size:14px">${new Date().getHours() >= 17 ? 'The work day is done. What’s left can wait for tomorrow.' : 'Nothing planned. A good day to get ahead or rest.'}</p>`}</section>`;
+      ${p.blocks.length ? `<div class="list">${p.blocks.map(b => `<button class="row-item" data-open="${esc(b.id)}"><span class="prio p${b.p}">${b.hrs}h</span><span><span class="t">${esc(b.title)}</span></span><span class="src src-${b.source}"></span></button>`).join('')}</div>` : `<p class="muted pad" style="margin:0;font-size:0.875rem">${new Date().getHours() >= 17 ? 'The work day is done. What’s left can wait for tomorrow.' : 'Nothing planned. A good day to get ahead or rest.'}</p>`}</section>`;
   }
   function weekPlanCard() {
     const { days, atRisk } = C.plan(7), pat = C.patterns();
-    return `<section class="card"><div class="pad" style="padding-bottom:0"><p class="eyebrow">This week, laid out</p><p class="muted" style="font-size:13px;margin:4px 0 0">Highest priority first, finished before each deadline’s buffer.</p></div>
-      ${atRisk.length ? `<div class="pad" style="padding-bottom:0"><p style="margin:0;font-size:14px;color:var(--rose)"><b>At risk:</b> ${atRisk.map(a => `${esc(a.title)} (${a.short}h short)`).join(', ')}. Move a date, cut scope, or ask for help.</p></div>` : ''}
-      <div class="pad" style="display:grid;gap:12px">${days.map((d, i) => `<div><p style="margin:0 0 4px;font-weight:600;font-size:14px">${i === 0 ? 'Today' : d.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric' })} ${d.rest ? `<span class="chip" style="background:color-mix(in srgb,var(--sage) 22%,transparent);color:var(--sage)">${esc(d.rest)}</span>` : `<span class="muted num" style="font-weight:400;font-size:12px">${(d.cap - d.free).toFixed(1)}/${d.cap.toFixed(1)}h</span>`}</p>${d.blocks.map(b => `<button class="chip" data-open="${esc(b.id)}" style="margin:2px 4px 2px 0;border:0;min-height:30px"><span class="src src-${b.source}"></span>${esc(b.title.length > 34 ? b.title.slice(0, 32) + '…' : b.title)} · ${b.hrs}h</button>`).join('') || (d.rest ? '' : '<span class="muted" style="font-size:13px">Open space</span>')}</div>`).join('')}</div>
-      ${pat ? `<div class="pad" style="padding-top:0"><p style="margin:0;font-size:14px">You focus best around <b>${pat.bestStart}:00–${pat.bestEnd}:00</b> (${pat.share}% of deep work). Guard that window.</p></div>` : ''}</section>`;
+    return `<section class="card"><div class="pad" style="padding-bottom:0"><p class="eyebrow">This week, laid out</p><p class="muted" style="font-size:0.8125rem;margin:4px 0 0">Highest priority first, finished before each deadline’s buffer.</p></div>
+      ${atRisk.length ? `<div class="pad" style="padding-bottom:0"><p style="margin:0;font-size:0.875rem;color:var(--rose-ink)"><b>At risk:</b> ${atRisk.map(a => `${esc(a.title)} (${a.short}h short)`).join(', ')}. Move a date, cut scope, or ask for help.</p></div>` : ''}
+      <div class="pad" style="display:grid;gap:12px">${days.map((d, i) => `<div><p style="margin:0 0 4px;font-weight:600;font-size:0.875rem">${i === 0 ? 'Today' : d.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric' })} ${d.rest ? `<span class="chip" style="background:color-mix(in srgb,var(--sage) 22%,transparent);color:var(--sage-ink)">${esc(d.rest)}</span>` : `<span class="muted num" style="font-weight:400;font-size:0.75rem">${(d.cap - d.free).toFixed(1)}/${d.cap.toFixed(1)}h</span>`}</p>${d.blocks.map(b => `<button class="chip" data-open="${esc(b.id)}" style="margin:2px 4px 2px 0;border:0;min-height:30px"><span class="src src-${b.source}"></span>${esc(b.title.length > 34 ? b.title.slice(0, 32) + '…' : b.title)} · ${b.hrs}h</button>`).join('') || (d.rest ? '' : '<span class="muted" style="font-size:0.8125rem">Open space</span>')}</div>`).join('')}</div>
+      ${pat ? `<div class="pad" style="padding-top:0"><p style="margin:0;font-size:0.875rem">You focus best around <b>${pat.bestStart}:00–${pat.bestEnd}:00</b> (${pat.share}% of deep work). Guard that window.</p></div>` : ''}</section>`;
   }
   function radarCard() {
     const r = C.seasons(75).slice(0, 4); if (!r.length) return '';
-    return `<section class="card pad"><p class="eyebrow">Seasonal radar</p>${r.map(x => `<div style="display:flex;justify-content:space-between;gap:10px;margin-top:10px"><div><b style="font-weight:600">${esc(x.name)}</b><div class="muted" style="font-size:13px">${esc(x.hint)}${x.days === 0 || !x.startBy ? '' : C.daysUntil(x.startBy) >= 0 ? ` · start by ${C.fmtDue(x.startBy)}` : ' · <span style="color:var(--ember)">design window open now</span>'}</div></div><span class="due num">${x.days === 0 ? 'Today' : 'in ' + x.days + 'd'}</span></div>`).join('')}</section>`;
+    return `<section class="card pad"><p class="eyebrow">Seasonal radar</p>${r.map(x => `<div style="display:flex;justify-content:space-between;gap:10px;margin-top:10px"><div><b style="font-weight:600">${esc(x.name)}</b><div class="muted" style="font-size:0.8125rem">${esc(x.hint)}${x.days === 0 || !x.startBy ? '' : C.daysUntil(x.startBy) >= 0 ? ` · start by ${C.fmtDue(x.startBy)}` : ' · <span style="color:var(--ember-ink)">design window open now</span>'}</div></div><span class="due num">${x.days === 0 ? 'Today' : 'in ' + x.days + 'd'}</span></div>`).join('')}</section>`;
   }
   function speakBriefing() {
     if (!('speechSynthesis' in window)) { toast('Speech isn’t available here'); return; }
@@ -435,20 +459,32 @@
     const one = C.items().filter(i => !i.done).sort((a, b) => b.score - a.score)[0];
     openSheet(`<p class="eyebrow">Breathe first</p><h2>Only one thing exists right now.</h2>
       <div class="ring breathing" style="width:160px;margin:18px auto"><div class="lbl">in 4 · out 6</div></div>
-      ${one ? `<p class="display" style="font-size:28px;text-align:center;margin:0">${esc(one.title)}</p><p class="first-step" style="margin:14px auto;max-width:42ch">Smallest next step: ${esc(C.FIRST[one.cat] || C.FIRST.other)}</p>
+      ${one ? `<p class="display" style="font-size:1.75rem;text-align:center;margin:0">${esc(one.title)}</p><p class="first-step" style="margin:14px auto;max-width:42ch">Smallest next step: ${esc(C.FIRST[one.cat] || C.FIRST.other)}</p>
       <div class="actions"><button class="btn btn-ember" data-act="focus-on" data-id="${esc(one.id)}">15 minutes on this</button><button class="btn" data-act="pray">Pray first</button></div>` : '<p style="text-align:center">Nothing is waiting. Rest.</p>'}
-      <p class="muted" style="font-size:13px;text-align:center;margin-top:16px">Everything else is still safely written down. You don’t have to hold it.</p>`, 'overwhelm');
+      <p class="muted" style="font-size:0.8125rem;text-align:center;margin-top:16px">Everything else is still safely written down. You don’t have to hold it.</p>`, 'overwhelm');
   }
 
   // ---------- sheets ----------
   function openSheet(html, id) {
     closeSheet(true); sheetOpen = id || true;
     const wrap = document.createElement('div'); wrap.id = 'sheetWrap';
-    wrap.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="grab" aria-hidden="true"></div>${html}</div>`;
+    wrap.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="grab" aria-hidden="true"></div><div class="sheet-head"><button class="sheet-close" data-act="close">Done</button></div>${html}</div>`;
     document.body.appendChild(wrap);
+    dragToDismiss(wrap.querySelector('.sheet'));
     const f = wrap.querySelector('[autofocus], input, textarea, button.btn'); if (f) setTimeout(() => f.focus(), 50);
   }
-  function closeSheet(silent) { const w = $('#sheetWrap'); if (w) w.remove(); sheetOpen = null; }
+  function closeSheet(instant) {
+    const w = $('#sheetWrap'); sheetOpen = null; if (!w) return;
+    if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) { w.remove(); return; }
+    w.id = ''; w.querySelector('.sheet')?.classList.add('closing'); w.querySelector('.scrim')?.classList.add('closing'); setTimeout(() => w.remove(), 300);
+  }
+  function dragToDismiss(sheet) {
+    let y0 = null, dy = 0;
+    sheet.addEventListener('pointerdown', e => { if (sheet.scrollTop > 0 || e.target.closest('input,textarea,select,button,a')) return; y0 = e.clientY; dy = 0; });
+    sheet.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); if (dy > 4) { sheet.classList.add('dragging'); sheet.style.transform = `translateY(${dy}px)`; } });
+    const end = () => { if (y0 == null) return; y0 = null; sheet.classList.remove('dragging'); sheet.style.transform = ''; if (dy > 110) closeSheet(); };
+    sheet.addEventListener('pointerup', end); sheet.addEventListener('pointercancel', end);
+  }
 
   function findItem(id) { return C.items().find(i => i.id === id); }
 
@@ -465,7 +501,7 @@
         ${w.visuals ? `<dl class="kv"><dt>Visuals</dt><dd>${esc(w.visuals)}</dd></dl>` : ''}
         <div class="field"><label for="wlink">Dropbox / Drive link</label><input id="wlink" class="input" type="url" inputmode="url" placeholder="https://www.dropbox.com/…" value="${esc(w.link || '')}"></div>
         <div class="actions"><button class="btn btn-ember" data-act="work-done" data-id="${esc(id)}">Done → Ready for Review</button><button class="btn" data-act="focus-on" data-id="${esc(id)}">Focus on this</button>${w.copy ? `<button class="btn" data-copy="${esc(w.copy)}">Copy text</button>` : ''}</div>
-        <p class="muted" style="font-size:12px;margin-top:10px">Updates the team calendar sheet (${esc(w.id)}).</p>`, id);
+        <p class="muted" style="font-size:0.75rem;margin-top:10px">Updates the team calendar sheet (${esc(w.id)}).</p>`, id);
       return;
     }
     const j = it.ref, b = j.brief;
@@ -506,10 +542,10 @@
       <div class="field"><label for="qbase">Base (${st.currency})</label><input id="qbase" class="input" type="number" min="0" step="500" value="${base}"></div>
       <div class="field"><label for="qmult">Urgency multiplier</label><input id="qmult" class="input" type="number" min="0.5" max="3" step="0.05" value="${mult}"></div>
       <div class="field"><label for="qrev">Revision rounds included</label><input id="qrev" class="input" type="number" min="0" max="6" value="${j.revisionLimit || st.revisionLimit}"></div>
-      <p class="display" style="font-size:36px;margin:8px 0" id="qtotal"></p>
+      <p class="display" style="font-size:2.25rem;margin:8px 0" id="qtotal"></p>
       <div class="field"><label for="qmsg">Message</label><textarea id="qmsg" class="input" style="min-height:150px"></textarea></div>
       <div class="actions">${j.contact?.whatsapp ? `<button class="btn btn-ember" data-act="quote-wa" data-id="${esc(id)}">WhatsApp</button>` : ''}<button class="btn" data-copy-from="qmsg">Copy</button></div>
-      <p class="muted" style="font-size:12px">Starting points only — change the base for each job.</p>`, 'quote');
+      <p class="muted" style="font-size:0.75rem">Starting points only — change the base for each job.</p>`, 'quote');
     const upd = () => {
       const total = Math.round(+$('#qbase').value * +$('#qmult').value / 100) * 100, rev = +$('#qrev').value, dep = Math.round(total * st.depositPct / 100);
       $('#qtotal').textContent = `${st.currency} ${total.toLocaleString()}`;
@@ -525,7 +561,7 @@
       ? `Hi ${first(j)}, thank you for the brief for ${j.title}. I’ve got it and it’s in my schedule for ${due || 'the date we agreed'}.${j.trackCode ? ` You can follow progress any time with your code ${j.trackCode}.` : ''} I’ll be in touch if I have questions.`
       : `Hi ${first(j)}, thank you so much for thinking of me for ${j.title}. I’m fully booked around ${due || 'that date'} and I wouldn’t be able to give it the care it deserves. If the date can move, I’d love to help — otherwise I hope it goes beautifully.`;
     openSheet(`<p class="eyebrow">${accept ? 'Accept' : 'Decline'}</p><h2>${accept ? 'Say yes well' : 'Say no kindly'}</h2>
-      ${accept && !fits ? `<p style="color:var(--rose);font-size:14px;margin:0">Heads up: your next two weeks already have work at risk. Accepting adds load.</p>` : ''}
+      ${accept && !fits ? `<p style="color:var(--rose-ink);font-size:0.875rem;margin:0">Heads up: your next two weeks already have work at risk. Accepting adds load.</p>` : ''}
       <div class="field"><label for="rmsg">Message</label><textarea id="rmsg" class="input" style="min-height:150px">${esc(msg)}</textarea></div>
       <div class="actions">${j.contact?.whatsapp ? `<button class="btn btn-ember" data-act="reply-send" data-how="wa" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">WhatsApp</button>` : ''}${j.contact?.email ? `<button class="btn" data-act="reply-send" data-how="mail" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">Email</button>` : ''}<button class="btn" data-act="reply-send" data-how="copy" data-ok="${accept ? 1 : 0}" data-id="${esc(id)}">Copy</button></div>`, 'reply');
   }
@@ -542,7 +578,7 @@
         ${j.contact?.whatsapp ? `<button class="btn ${!j.contact?.email || API.isDemo() ? 'btn-ember' : ''}" data-act="send-wa" data-id="${esc(id)}">WhatsApp</button>` : ''}
         <button class="btn" data-act="send-copy" data-id="${esc(id)}">Copy & mark delivered</button>
       </div>
-      <p class="muted" style="font-size:12px;margin-top:10px">Their tracker page updates to “Delivered” with your link.</p>`, 'deliver');
+      <p class="muted" style="font-size:0.75rem;margin-top:10px">Their tracker page updates to “Delivered” with your link.</p>`, 'deliver');
     const l = $('#dlink'), m = $('#dmsg');
     l.addEventListener('input', () => { m.value = m.value.replace(/\{link\}|https?:\/\/\S+/, l.value || '{link}'); });
   }
@@ -580,7 +616,7 @@
       <div class="parse-preview" id="qprev" aria-live="polite"></div>
       <div class="field"><label for="qsrc">Type</label><select id="qsrc" class="input"><option value="personal">Personal task</option><option value="client">Client job</option></select></div>
       <div class="actions"><button class="btn btn-ember" data-act="qa-save">Add</button></div>
-      <p class="muted" style="font-size:12px">Understands: today, tomorrow, fri, in 3 days, 12/12 · rush, soon · 2h, 30m · “for Client Name”.</p>`, 'quick');
+      <p class="muted" style="font-size:0.75rem">Understands: today, tomorrow, fri, in 3 days, 12/12 · rush, soon · 2h, 30m · “for Client Name”.</p>`, 'quick');
     const q = $('#qa'), prev = $('#qprev');
     q.addEventListener('input', () => {
       const p = C.parseQuick(q.value);
@@ -627,11 +663,26 @@
   }
 
   // ---------- prayer ----------
+  function welcome() {
+    openSheet(`<p class="eyebrow">Welcome to Selah</p><h2>Work well. Rest well.</h2>
+      <p class="muted" style="margin-top:6px">Three quick things so Selah plans around your real life. You can change them any time in Studio.</p>
+      <div class="field"><label for="wname">What should I call you?</label><input id="wname" class="input" autocomplete="given-name" placeholder="First name"></div>
+      <div class="field"><label for="wrest">Your rest day</label><select id="wrest" class="input">${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => `<option value="${i}" ${i === 0 ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
+      <div class="field"><label for="wfocus">Real deep-work hours in a day</label><input id="wfocus" class="input" type="number" inputmode="numeric" min="1" max="12" value="5"></div>
+      <div class="actions"><button class="btn btn-ember" data-act="welcome-done">Let’s begin</button></div>`, 'welcome');
+  }
+  function bellBanner(b, key) {
+    $('.bell')?.remove(); const el = document.createElement('div'); el.className = 'bell'; el.setAttribute('role', 'alert');
+    el.innerHTML = `<span class="orb" aria-hidden="true"></span><b>${esc(b.label)}</b><small>${esc(b.prompt)}</small><div class="acts"><button class="btn btn-primary" data-b="go">Begin · 1 min</button><button class="btn" data-b="later">In 10 min</button></div>`;
+    document.body.appendChild(el); chime();
+    el.addEventListener('click', e => { const x = e.target.closest('[data-b]'); if (!x) return; el.remove(); if (x.dataset.b === 'go') openPrayer(b); else { delete S().bellsDone[key]; (S().snooze ||= {})[key] = Date.now() + 10 * 6e4; C.save(); } });
+    setTimeout(() => el.remove(), 5 * 6e4);
+  }
   function openPrayer(bell) {
     const b = bell || { label: 'Selah', prompt: 'Pause. Breathe in for four, out for six. Hand it back.' };
     const [v, ref] = C.verseFor(C.iso(new Date()) + b.label);
     const el = document.createElement('div'); el.className = 'prayer'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', b.label);
-    el.innerHTML = `<div><p class="eyebrow">${esc(b.label)}</p><div class="breath" aria-hidden="true"></div><p class="verse">“${esc(v)}”</p><p class="ref">${esc(ref)} · NIV</p><p style="max-width:34ch;margin:18px auto;color:var(--ink-2)">${esc(b.prompt)}</p><p class="muted num" id="pcount" style="font-size:13px">60</p><button class="btn btn-primary" id="pdone">Amen</button></div>`;
+    el.innerHTML = `<div><p class="eyebrow">${esc(b.label)}</p><div class="breath" aria-hidden="true"></div><p class="verse">“${esc(v)}”</p><p class="ref">${esc(ref)} · NIV</p><p style="max-width:34ch;margin:18px auto;color:var(--ink-2)">${esc(b.prompt)}</p><p class="muted num" id="pcount" style="font-size:0.8125rem">60</p><button class="btn btn-primary" id="pdone">Amen</button></div>`;
     document.body.appendChild(el);
     let n = 60; const t = setInterval(() => { n--; const c = el.querySelector('#pcount'); if (c) c.textContent = n > 0 ? n : 'Take your time'; if (n <= 0) clearInterval(t); }, 1000);
     el.querySelector('#pdone').onclick = () => { clearInterval(t); el.remove(); };
@@ -652,7 +703,7 @@
     arc.style.strokeDashoffset = String(289 * (1 - frac));
     arc.style.stroke = timer.phase === 'rest' ? 'var(--sage)' : timer.phase === 'breath' ? 'var(--gold)' : 'var(--sky)';
     phase.textContent = { idle: 'Ready', breath: 'Breathe · offer it', work: 'Focus', rest: 'Rest your eyes' }[timer.phase];
-    ring.classList.toggle('breathing', timer.phase === 'breath');
+    ring.classList.toggle('breathing', timer.phase === 'breath'); ring.classList.toggle('working', timer.phase === 'work');
     btn.textContent = timer.phase === 'idle' ? 'Begin with a breath' : timer.phase === 'rest' ? 'Skip break' : timer.mode === 'flow' ? 'Take a break' : 'Running…';
     document.title = timer.phase === 'idle' ? 'Selah' : `${clock.textContent} · ${phase.textContent}`;
   }
@@ -728,7 +779,7 @@
     if (st.settings.bellsOn) for (const b of C.BELLS) {
       const at = st.settings.bells[b.id], key = k + b.id;
       const mins = now.getHours() * 60 + now.getMinutes(), [bh, bm] = at.split(':').map(Number), diff = (mins - (bh * 60 + bm) + 1440) % 1440;
-      if (!st.bellsDone[key] && diff < 20) { st.bellsDone[key] = 1; C.save(); if (document.hidden) notify(b.label, b.prompt); else openPrayer(b); }
+      if (!st.bellsDone[key] && diff < 20 && !(st.snooze?.[key] > Date.now())) { st.bellsDone[key] = 1; C.save(); if (document.hidden) notify(b.label, b.prompt); else bellBanner(b, key); }
     }
     const nudgeKey = k + 'nudge';
     if (!st.bellsDone[nudgeKey] && now.getHours() >= 9) {
@@ -775,8 +826,17 @@
   }
 
   // ---------- utils ----------
-  function toast(msg) { const t = $('.toasts'); if (!t) return; const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; t.appendChild(d); setTimeout(() => d.remove(), 3200); }
-  function celebrate(title, extra) { render(); toast(`Delivered: ${title}. Another stone. ${extra || ''}`); chime(3); }
+  function toast(msg, action) {
+    const t = $('.toasts'); if (!t) return; const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status');
+    const span = document.createElement('span'); span.textContent = msg; d.appendChild(span);
+    if (action) { const b = document.createElement('button'); b.textContent = action.label; b.onclick = () => { action.fn(); d.remove(); }; d.appendChild(b); }
+    t.appendChild(d); setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 300); }, action ? 5000 : 3000);
+  }
+  function celebrate(title, extra) {
+    render(); chime(3);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { const s = document.createElement('div'); s.className = 'drop-stone'; s.innerHTML = '<span class="stone" style="display:block;width:64px;height:52px"></span>'; document.body.appendChild(s); setTimeout(() => s.remove(), 1700); }
+    toast(`Delivered: ${title}. Another stone. ${extra || ''}`.trim());
+  }
   const digits = s => String(s || '').replace(/\D/g, '').replace(/^0/, '254');
   const fill = (t, o) => t.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? '');
   const safeUrl = u => /^https?:\/\//i.test(u) ? u : '#';
@@ -791,14 +851,18 @@
     const t = e.target.closest('[data-nav],[data-act],[data-open],[data-filter],[data-energy],[data-mode],[data-sound],[data-jstatus],[data-wstatus],[data-toggle],[data-share],[data-copy],[data-copy-from]');
     if (!t) return;
     const d = t.dataset;
-    if (d.nav) { view = d.nav; closeSheet(); render(); window.scrollTo({ top: 0 }); return; }
+    if (d.nav) { if (d.nav !== view) go(d.nav); return; }
     if (d.open) { openItem(d.open); return; }
     if (d.filter) { filter = d.filter; render(); return; }
     if (d.energy) { S().checkins[C.iso(new Date())] = { ...(S().checkins[C.iso(new Date())] || {}), energy: +d.energy }; C.save(); render(); return; }
     if (d.mode) { if (timer.phase !== 'idle') { toast('Stop the current session first'); return; } timer.mode = d.mode; render(); return; }
     if (d.sound) { setSound(d.sound); return; }
-    if (d.jstatus) { const it = findItem(d.id); if (d.jstatus === 'delivered') { openDeliver(d.id); return; } setJobStatus(it.ref, d.jstatus); openItem(d.id); render(); return; }
-    if (d.wstatus) { await setWork(d.id, d.wstatus, $('#wlink')?.value.trim()); openItem(d.id); render(); return; }
+    if (d.jstatus) {
+      const it = findItem(d.id); if (d.jstatus === 'delivered') { openDeliver(d.id); return; }
+      const prev = it.ref.status; setJobStatus(it.ref, d.jstatus); openItem(d.id); render();
+      toast(`Moved to ${C.JOB_LABEL[d.jstatus]}`, { label: 'Undo', fn: () => { setJobStatus(it.ref, prev); render(); } }); return;
+    }
+    if (d.wstatus) { const prev = findItem(d.id).ref.status || 'Not Started'; await setWork(d.id, d.wstatus, $('#wlink')?.value.trim()); openItem(d.id); render(); toast(`Sheet: ${d.wstatus}`, { label: 'Undo', fn: async () => { await setWork(d.id, prev); render(); } }); return; }
     if (d.toggle) {
       const k = d.toggle, st = S();
       if (k === 'notify' && !st.settings.notify) { const p = await Notification?.requestPermission?.(); if (p !== 'granted') { toast('Notifications are blocked in this browser’s settings'); return; } }
@@ -808,10 +872,11 @@
     if (d.copy) { await navigator.clipboard.writeText(d.copy).catch(() => {}); toast('Copied'); return; }
     if (d.copyFrom) { await navigator.clipboard.writeText($('#' + d.copyFrom).value).catch(() => {}); toast('Copied'); return; }
     switch (d.act) {
-      case 'close': closeSheet(); break;
+      case 'close': if (sheetOpen === 'welcome') { S().settings.onboarded = true; C.save(); } closeSheet(); break;
       case 'sync': sync(); break;
       case 'pray': closeSheet(); openPrayer(); break;
       case 'brief-audio': speakBriefing(); break;
+      case 'welcome-done': { const st = S().settings; st.name = $('#wname').value.trim(); st.restDay = +$('#wrest').value; st.focusHours = Math.min(12, Math.max(1, +$('#wfocus').value || 5)); st.onboarded = true; C.save(); closeSheet(); lastView = null; render(); break; }
       case 'install': installPrompt?.prompt(); installPrompt = null; break;
       case 'overwhelm': openOverwhelm(); break;
       case 'peek': S()._peek = C.iso(new Date()); render(); break;
@@ -846,12 +911,18 @@
       case 'reschedule': openReschedule(d.id); break;
       case 'pin': lock(true); break;
       case 'ics': await navigator.clipboard.writeText(API.icsUrl()).catch(() => {}); toast('Feed URL copied. Add it in Calendar → Add subscription.'); break;
-      case 'org-link': {
-        const org = prompt('Client or organisation name'); if (!org) break; const type = prompt('Type (church, youversion, logo, business, event, social, print, video)', 'church') || '';
-        share(`${location.href.replace(/[^/]*$/, '')}brief.html?type=${encodeURIComponent(type.trim().toLowerCase())}&org=${encodeURIComponent(org.trim())}&c=${encodeURIComponent(org.trim().toLowerCase().replace(/\W+/g, '-').slice(0, 64))}`, org); break;
+      case 'org-link': openSheet(`<p class="eyebrow">Client link</p><h2>A link just for them</h2>
+          <div class="field"><label for="olorg">Client or organisation</label><input id="olorg" class="input" autocomplete="organization" placeholder="e.g. Grace Fellowship" autofocus></div>
+          <div class="field"><label for="oltype">Kind of work they usually need</label><select id="oltype" class="input">${C.CATS.map(c => `<option value="${c}">${C.CAT_LABEL[c]}</option>`).join('')}<option value="">Let them choose</option></select></div>
+          <div class="actions"><button class="btn btn-ember" data-act="org-share">Share link</button></div>`, 'orglink'); break;
+      case 'org-share': {
+        const org = $('#olorg').value.trim(), type = $('#oltype').value; if (!org) { $('#olorg').focus(); toast('Add their name first'); break; }
+        share(`${location.href.replace(/[^/]*$/, '')}brief.html?${type ? 'type=' + type + '&' : ''}org=${encodeURIComponent(org)}&c=${encodeURIComponent(org.toLowerCase().replace(/\W+/g, '-').slice(0, 64))}`, org); closeSheet(); break;
       }
       case 'export': { const blob = new Blob([JSON.stringify(S(), null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `selah-export-${C.iso(new Date())}.json`; a.click(); break; }
-      case 'wipe': if (confirm('Delete everything Selah stores on this device? This cannot be undone. Your Google sheets are not touched.')) { Object.keys(localStorage).filter(k => k.startsWith('selah')).forEach(k => localStorage.removeItem(k)); location.reload(); } break;
+      case 'wipe': openSheet(`<p class="eyebrow">Delete data</p><h2>Delete everything on this device?</h2><p class="muted">Jobs, notes, focus history, reflections and your PIN are removed from this device. This can’t be undone. Your Google sheets and emails are not touched.</p>
+          <div class="actions"><button class="btn" data-act="close">Cancel</button><button class="btn" style="background:var(--rose-ink);color:#fff;border-color:var(--rose-ink)" data-act="wipe-yes">Delete</button></div>`, 'wipe'); break;
+      case 'wipe-yes': Object.keys(localStorage).filter(k => k.startsWith('selah')).forEach(k => localStorage.removeItem(k)); location.reload(); break;
     }
   });
   document.addEventListener('change', e => {

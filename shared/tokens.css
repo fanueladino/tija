@@ -23,6 +23,8 @@
   --sky: #5B7FE8;        /* focus */
   --plum: #8E5BD9;       /* review */
   --rose: #E5484D;       /* overdue */
+  /* text-safe versions of the accents (≥4.5:1 on card + bg in light mode) */
+  --ember-ink: #B03A0B; --sage-ink: #3B7049; --rose-ink: #C42B30; --plum-ink: #7442C2; --sky-ink: #3C5FC9; --gold-ink: #8A5A00;
   --on-accent: #1C1814;
   --glow: radial-gradient(120% 90% at 85% 0%, rgba(255,107,44,.28), rgba(245,184,61,.16) 40%, transparent 70%);
   --shadow: 0 1px 0 rgba(28,24,20,.04), 0 8px 30px -12px rgba(28,24,20,.18);
@@ -42,6 +44,7 @@
     --bg: #110F0D; --bg-2: #181512; --card: #1B1815; --card-2: #221E1A;
     --ink: #F4EDE2; --ink-2: #D9CFC1; --muted: #9A9083; --line: #2F2A24;
     --ember: #FF7A3D; --gold: #F7C255; --sage: #6FB283; --sky: #7D9BFF; --plum: #A97BF0; --rose: #FF6369;
+    --ember-ink: #FF8A50; --sage-ink: #7CC290; --rose-ink: #FF7378; --plum-ink: #B990F5; --sky-ink: #93ADFF; --gold-ink: #F7C255;
     --glow: radial-gradient(120% 90% at 85% 0%, rgba(255,122,61,.30), rgba(247,194,85,.12) 40%, transparent 70%);
     --shadow: 0 1px 0 rgba(0,0,0,.3), 0 10px 40px -14px rgba(0,0,0,.7);
     color-scheme: dark;
@@ -51,16 +54,18 @@
   --bg: #110F0D; --bg-2: #181512; --card: #1B1815; --card-2: #221E1A;
   --ink: #F4EDE2; --ink-2: #D9CFC1; --muted: #9A9083; --line: #2F2A24;
   --ember: #FF7A3D; --gold: #F7C255; --sage: #6FB283; --sky: #7D9BFF; --plum: #A97BF0; --rose: #FF6369;
+    --ember-ink: #FF8A50; --sage-ink: #7CC290; --rose-ink: #FF7378; --plum-ink: #B990F5; --sky-ink: #93ADFF; --gold-ink: #F7C255;
   --glow: radial-gradient(120% 90% at 85% 0%, rgba(255,122,61,.30), rgba(247,194,85,.12) 40%, transparent 70%);
   --shadow: 0 1px 0 rgba(0,0,0,.3), 0 10px 40px -14px rgba(0,0,0,.7);
   color-scheme: dark;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; font-size: 100%; }
+@supports (font: -apple-system-body) { html { font: -apple-system-body; font-size: max(100%, 1em); } }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
-  font: 400 16px/1.5 var(--f-ui); -webkit-font-smoothing: antialiased;
+  font: 400 1.0625rem/1.5 var(--f-ui); -webkit-font-smoothing: antialiased;
   text-wrap: pretty;
 }
 h1, h2, h3, .display { font-family: var(--f-display); font-weight: 400; letter-spacing: -.02em; line-height: 1.05; text-wrap: balance; margin: 0; }
@@ -68,7 +73,7 @@ h1, h2, h3, .display { font-family: var(--f-display); font-weight: 400; letter-s
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: inherit; }
-:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--ember-ink); outline-offset: 2px; border-radius: 6px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .btn {
@@ -82,7 +87,7 @@ a { color: inherit; }
 .btn-ghost { background: transparent; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
-  font-size: 12px; font-weight: 600; letter-spacing: .02em; background: var(--bg-2); color: var(--ink-2);
+  font-size: .8125rem; font-weight: 600; letter-spacing: .01em; background: var(--bg-2); color: var(--ink-2);
 }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); box-shadow: var(--shadow); }
 
