@@ -15,7 +15,8 @@
     pray: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3c-1 3-1 6 0 9M12 3c1 3 1 6 0 9M7 21l3-9M17 21l-3-9M9 21h6"/></svg>'
   };
 
-  let view = 'today', filter = 'all', sheetOpen = null;
+  let view = 'today', filter = 'all', sheetOpen = null, installPrompt = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
   const timer = { mode: 'pomodoro', phase: 'idle', endsAt: 0, startedAt: 0, total: 0, taskId: null, cycle: 0, int: null, sound: null };
   const MODES = {
     sprint: { label: 'Sprint 15', work: 15, rest: 3, why: 'Low energy? Just start.' },
@@ -141,6 +142,7 @@
             <div class="pad" style="padding-bottom:0"><p class="eyebrow">Today’s shape</p></div>
             <div class="timeline">${todayTimeline()}</div>
           </section>
+          ${followUpCard()}
           ${todayPlanCard()}
           ${radarCard()}
           <section class="card pad">
@@ -269,6 +271,15 @@
                 <div class="set-row"><div class="l"><b>App lock</b><small>${st.settings.pinHash ? 'PIN set' : 'Add a 4-digit PIN'}</small></div><button class="btn" data-act="pin">${st.settings.pinHash ? 'Change' : 'Set PIN'}</button></div>
               </div>
             </section>
+            <section class="card pad">
+              <p class="eyebrow">Install Selah</p>
+              <dl class="kv" style="grid-template-columns:90px 1fr;margin-bottom:0">
+                <dt>iPhone</dt><dd>Open in Safari → Share → <b>Add to Home Screen</b>. Then turn on Notifications here.</dd>
+                <dt>Android</dt><dd>Open in Chrome → ⋮ → <b>Install app</b>.</dd>
+                <dt>Mac</dt><dd>Safari → File → <b>Add to Dock</b> (or Chrome → Install). Bells and nudges arrive in Notification Centre.</dd>
+              </dl>
+              ${installPrompt ? '<button class="btn btn-ember" style="width:100%;margin-top:12px" data-act="install">Install now</button>' : ''}
+            </section>
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Your data</p></div>
               <div class="set-group">
@@ -339,6 +350,24 @@
       <p class="verse display" style="font-style:italic;font-size:26px;max-width:24ch;margin:18px auto 6px">“${esc(v)}”</p><p class="muted" style="letter-spacing:.1em;font-size:12px;text-transform:uppercase">${ref} · NIV</p>
       <p class="muted" style="max-width:36ch;margin:18px auto">${night ? 'Your list will still be here in the morning. Tomorrow-you will do better work rested.' : 'Your work is safely written down. Today it does not need you.'}</p>
       <button class="btn btn-ghost" data-act="peek">I really need to look</button></div></section>`;
+  }
+  // Loops to close: reviews waiting too long, delivered work to follow up (feedback + testimonial)
+  function followUps() {
+    const out = [], now = Date.now(), st = S();
+    for (const j of st.jobs) {
+      if (j.source === 'personal' || !j.contact) continue;
+      const last = (j.history || []).slice(-1)[0], since = last ? (now - new Date(last.at)) / C.DAY : 0;
+      const key = j.id + ':' + j.status;
+      if ((st.followed || {})[key]) continue;
+      if (j.status === 'review' && since >= 3) out.push({ j, key, kind: 'nudge', label: `In review ${Math.floor(since)} days`, msg: `Hi ${first(j)}, just checking in on the ${j.title}. Any thoughts or changes? Happy to adjust, and if it’s all good I’ll prepare the final files.` });
+      if (j.status === 'delivered' && since >= 3 && since < 30) out.push({ j, key, kind: 'thanks', label: 'Delivered ' + Math.floor(since) + ' days ago', msg: `Hi ${first(j)}, I hope the ${j.title} is serving you well! If you have a minute, I’d love two lines on what working together was like — it really helps others find me. And whenever you need the next piece, I’m here.` });
+    }
+    return out;
+  }
+  const first = j => (j.contact?.name || '').split(' ')[0] || 'there';
+  function followUpCard() {
+    const f = followUps(); if (!f.length) return '';
+    return `<section class="card"><div class="pad" style="padding-bottom:4px"><p class="eyebrow">Loops to close</p></div><div class="list">${f.slice(0, 4).map(x => `<div class="row-item" style="cursor:default"><span class="prio">${x.kind === 'nudge' ? '⏳' : '💌'}</span><span><span class="t">${esc(x.j.title)}</span><span class="m">${esc(x.label)} · ${esc(first(x.j))}</span></span><span style="display:flex;gap:6px">${x.j.contact.whatsapp ? `<a class="chip" target="_blank" rel="noopener" data-followed="${esc(x.key)}" href="https://wa.me/${digits(x.j.contact.whatsapp)}?text=${encodeURIComponent(x.msg)}">WhatsApp</a>` : ''}${x.j.contact.email ? `<a class="chip" data-followed="${esc(x.key)}" href="mailto:${esc(x.j.contact.email)}?subject=${encodeURIComponent(x.j.title)}&body=${encodeURIComponent(x.msg)}">Email</a>` : ''}<button class="chip" style="border:0" data-followed="${esc(x.key)}" aria-label="Dismiss">✕</button></span></div>`).join('')}</div></section>`;
   }
   function todayPlanCard() {
     const p = C.plan(1).days[0];
@@ -689,6 +718,7 @@
 
   // ---------- events ----------
   document.addEventListener('click', async e => {
+    const fol = e.target.closest('[data-followed]'); if (fol) { (S().followed ||= {})[fol.dataset.followed] = 1; C.save(); setTimeout(render, 300); if (fol.tagName === 'BUTTON') return; }
     const t = e.target.closest('[data-nav],[data-act],[data-open],[data-filter],[data-energy],[data-mode],[data-sound],[data-jstatus],[data-wstatus],[data-toggle],[data-share],[data-copy],[data-copy-from]');
     if (!t) return;
     const d = t.dataset;
@@ -713,6 +743,7 @@
       case 'sync': sync(); break;
       case 'pray': closeSheet(); openPrayer(); break;
       case 'brief-audio': speakBriefing(); break;
+      case 'install': installPrompt?.prompt(); installPrompt = null; break;
       case 'overwhelm': openOverwhelm(); break;
       case 'peek': S()._peek = C.iso(new Date()); render(); break;
       case 'quick': openQuickAdd(); break;
