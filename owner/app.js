@@ -960,14 +960,16 @@
     if (timer.phase === 'idle') { left = m.work * 60; frac = 0; }
     else if (timer.mode === 'flow' && timer.phase === 'work') { left = (Date.now() - timer.startedAt) / 1000; frac = (left % 3600) / 3600; }
     else { left = Math.max(0, (timer.endsAt - Date.now()) / 1000); frac = 1 - left / timer.total; }
+    // The 30-second breath before a session: keep the session length on the big clock, count the breath in the small label.
+    const breathLeft = Math.ceil(left); if (timer.phase === 'breath') { left = m.work * 60; frac = 0; }
     const mm = Math.floor(left / 60), ss = Math.floor(left % 60);
     clock.textContent = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
     arc.style.strokeDashoffset = String(289 * (1 - frac));
     arc.style.stroke = timer.phase === 'rest' ? 'var(--sage)' : timer.phase === 'breath' ? 'var(--gold)' : 'var(--sky)';
-    phase.textContent = { idle: 'Ready', breath: 'Breathe · offer it', work: 'Focus', rest: 'Rest your eyes' }[timer.phase];
+    phase.textContent = { idle: 'Ready', breath: `Breathe · focus starts in ${breathLeft}s`, work: 'Focus', rest: 'Rest your eyes' }[timer.phase];
     ring.classList.toggle('breathing', timer.phase === 'breath'); ring.classList.toggle('working', timer.phase === 'work');
-    btn.textContent = timer.phase === 'idle' ? 'Begin' : timer.phase === 'rest' ? 'Skip break' : timer.mode === 'flow' ? 'Take a break' : 'Running…';
-    document.title = timer.phase === 'idle' ? 'Tija' : `${clock.textContent} · ${phase.textContent}`;
+    btn.textContent = timer.phase === 'idle' ? 'Begin' : timer.phase === 'breath' ? 'Start now' : timer.phase === 'rest' ? 'Skip break' : timer.mode === 'flow' ? 'Take a break' : 'Running…';
+    document.title = timer.phase === 'idle' ? 'Tija' : timer.phase === 'breath' ? 'Breathe · Tija' : `${clock.textContent} · ${phase.textContent}`;
   }
   function startPhase(p, mins) {
     timer.phase = p; timer.total = mins * 60; timer.startedAt = Date.now(); timer.endsAt = Date.now() + mins * 6e4;
@@ -993,6 +995,7 @@
       try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
       startPhase('breath', 0.5); return;
     }
+    if (timer.phase === 'breath') { startPhase('work', MODES[timer.mode].work); chime(); return; }   // skip the breath
     if (timer.phase === 'rest') { stopTimer(true); return; }
     if (timer.mode === 'flow' && timer.phase === 'work') { const worked = (Date.now() - timer.startedAt) / 6e4; logFocus(Math.round(worked)); startPhase('rest', Math.max(2, Math.round(worked / 5))); }
   }
