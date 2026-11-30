@@ -320,6 +320,52 @@
 
   function greeting() { const h = new Date().getHours(); return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : h < 21 ? 'Good evening' : 'Rest well'; }
 
+  // ---------- client memory: what working with this client has been like ----------
+  const clientKey = j => String((j.contact && (j.contact.email || j.contact.whatsapp)) || j.client || '').toLowerCase().trim();
+  function clientMemory(job) {
+    const key = clientKey(job); if (!key) return null;
+    const jobs = state.jobs.filter(j => !j.sample && j.id !== job.id && j.source !== 'personal' && clientKey(j) === key);
+    if (!jobs.length) return { first: true };
+    const done = jobs.filter(j => j.status === 'delivered'), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+    const reply = avg(jobs.map(j => { const h = j.history || [], r = h.find(x => x.status === 'review'), n = r && h.find(x => x.at > r.at && ['revisions', 'delivered'].includes(x.status)); return n ? (new Date(n.at) - new Date(r.at)) / DAY : null; }).filter(x => x != null));
+    return {
+      jobs: jobs.length, delivered: done.length, revisions: avg(done.map(j => j.revisions || 0)), reply,
+      via: jobs.some(j => j.origin === 'chat' || (j.contact && j.contact.whatsapp)) ? 'WhatsApp' : 'email',
+      hours: Math.round(jobs.reduce((a, j) => a + loggedHours(j.id), 0) * 10) / 10,
+      billed: done.reduce((a, j) => a + (+j.quote || 0), 0), last: jobs.map(j => j.createdAt).filter(Boolean).sort().pop() || ''
+    };
+  }
+
+  // ---------- month in money: hours and value per client ----------
+  function monthMoney(ym = iso(new Date()).slice(0, 7)) {
+    const by = {}, name = j => j.client || (j.contact && j.contact.name) || 'Client';
+    const row = k => (by[k] ||= { client: k, hours: 0, ids: new Set(), value: 0 });
+    for (const f of state.focusLog) {
+      if (!String(f.at).startsWith(ym) || !f.id) continue;
+      const j = state.jobs.find(x => x.id === f.id); if (!j || j.sample || j.source === 'personal') continue;
+      const r = row(name(j)); r.hours += f.min / 60; r.ids.add(j.id);
+    }
+    for (const j of state.jobs) {
+      if (j.sample || j.source === 'personal' || j.status !== 'delivered') continue;
+      const d = j.deliveredAt || ((j.history || []).filter(h => h.status === 'delivered').map(h => h.at).pop()) || '';
+      if (!d.startsWith(ym)) continue;
+      const r = row(name(j)); r.ids.add(j.id); r.value += +j.quote || +(state.settings.rates[j.category] ?? state.settings.rates.other) || 0;
+    }
+    const rows = Object.values(by).map(r => ({ client: r.client, hours: Math.round(r.hours * 10) / 10, jobs: r.ids.size, value: r.value })).sort((a, b) => b.value - a.value || b.hours - a.hours);
+    return { month: ym, rows, hours: Math.round(rows.reduce((a, r) => a + r.hours, 0) * 10) / 10, value: rows.reduce((a, r) => a + r.value, 0), currency: state.settings.currency };
+  }
+
+  // ---------- fix my day: move the right job when today overflows ----------
+  function fixDay() {
+    const cols = capacity(21), today = cols[0]; if (!today || today.rest || today.ratio <= 1.1) return null;
+    const pool = items().filter(i => !i.done && i.kind === 'job' && today.items.includes(i.id) && i.urgency !== 'rush' && !['review', 'revisions'].includes(i.status) && i.due)
+      .sort((a, b) => (a.source === 'personal' ? -1 : 0) - (b.source === 'personal' ? -1 : 0) || a.score - b.score);
+    const it = pool[0]; if (!it) return null;
+    const from = Math.max(1, (daysUntil(it.due) ?? 0) + 1), slot = cols.findIndex((c, k) => k >= from && !c.rest && c.ratio < .7);
+    if (slot < 0) return null;
+    return { item: it, to: iso(cols[slot].date), over: Math.round((today.load - today.cap) * 10) / 10, needsNote: it.source === 'client' && !!it.ref.contact };
+  }
+
   // ---------- where did this come from? ----------
   // Plain words from what Tija recorded when the item arrived. Never a guess.
   function origin(it) {
@@ -418,13 +464,32 @@
       add('dl1-' + it.id, at(d.getTime() - DAY, 9, 0), 'Due tomorrow', `${it.title}${it.who ? ' · ' + it.who : ''}`, 'deadlines');
       add('dl0-' + it.id, at(d, 9, 0), 'Due today', `${it.title}${it.who ? ' · ' + it.who : ''}`, 'deadlines');
     }
+    // waiting on a client for 3+ days: a follow-up is already drafted
+    for (const j of state.jobs) {
+      if (j.sample || j.status !== 'review' || !j.contact) continue;
+      const last = (j.history || []).slice(-1)[0], since = last ? (now - new Date(last.at)) / DAY : 0;
+      if (since >= 3) add('wait-' + j.id + '-' + Math.floor(since / 3), Math.max(+at(now, 10, 0), now.getTime() + 6e4), 'Still waiting', `${j.title} has been with ${j.client || 'the client'} ${Math.floor(since)} days. A gentle follow-up is ready.`, 'deadlines');
+    }
+    // the evening before your rest day: what this week held
+    for (let i = 0; i <= 2; i++) {
+      const day = new Date(today0().getTime() + i * DAY); if (!isRestDay(new Date(day.getTime() + DAY))) continue;
+      const wk = day.getTime() - 6 * DAY, done = state.jobs.filter(j => !j.sample && (j.deliveredAt || '') >= iso(new Date(wk))).length;
+      const mins = state.focusLog.filter(f => new Date(f.at) >= wk).reduce((a, f) => a + f.min, 0);
+      add('eb-' + iso(day), at(day, 18, 0), 'Ebenezer', `${done} piece${done === 1 ? '' : 's'} delivered, ${Math.round(mins / 60)} h of deep work this week. Thank God for it, then rest.`, 'digest');
+    }
     for (let i = 0; i <= 2; i++) {
       const day = new Date(today0().getTime() + i * DAY), its = items().filter(x => !x.done && x.due), due = its.filter(x => x.due === iso(day)).length;
       const ev = allEvents().filter(e => !e.allDay && iso(new Date(e.start)) === iso(day)).length, cl = soon.filter(c => c.day === iso(day)).length;
       const parts = [due && `${due} due`, ev && `${ev} on the calendar`, cl && `${cl} clash${cl > 1 ? 'es' : ''}`].filter(Boolean);
       add('am-' + iso(day), at(day, 7, 0), 'Your day', parts.length ? parts.join(' · ') : 'A clear day. Pick one thing that matters.', 'digest');
       const tmr = new Date(day.getTime() + DAY), tdue = its.filter(x => x.due === iso(tmr)).length, tev = allEvents().filter(e => !e.allDay && iso(new Date(e.start)) === iso(tmr)).length;
-      add('pm-' + iso(day), at(day, 20, 30), 'Tomorrow', [tdue && `${tdue} due`, tev && `${tev} on the calendar`].filter(Boolean).join(' · ') || 'Nothing booked. Rest well.', 'digest');
+      const tEvents = allEvents().filter(e => !e.allDay && iso(new Date(e.start)) === iso(tmr)).sort((a, b) => new Date(a.start) - new Date(b.start));
+      const top = its.filter(x => x.due && daysUntil(x.due) <= i + 1).sort((a, b) => b.score - a.score)[0];
+      const fl = tEvents.find(e => e.kind === 'booking'), tcl = soon.filter(c => c.day === iso(tmr)).length;
+      const lines = [top && `First thing: ${top.title}`, tEvents.length && `${tev} on the calendar, first at ${fmtTime(new Date(tEvents[0].start))}`, fl && `${fl.title} at ${fmtTime(new Date(fl.start))}`, tcl && `${tcl} clash${tcl > 1 ? 'es' : ''} to sort`, tdue && `${tdue} due`].filter(Boolean);
+      // shown when you plug the phone in after 9pm (the phone waits for charging)
+      const g = { id: 'pm-' + iso(day), at: +at(day, 21, 0), title: 'Tomorrow', text: lines.join(' · ') || 'Nothing booked. Rest well.', channel: 'digest', charging: true };
+      if (g.at > now.getTime() - 3 * 36e5 && g.at <= horizon) out.push({ ...g, at: Math.max(g.at, now.getTime() + 6e4) });
     }
     return out.sort((a, b) => a.at - b.at).slice(0, 60);
   }
@@ -436,6 +501,6 @@
     DAY, iso, today0, parseDate, daysUntil, fmtDue, fmtTime, HOLIDAYS, VERSES, BELLS, verseFor, bibleUrl, EFFORT, CATS, CAT_LABEL,
     WORK_STATUS, JOB_STATUS, JOB_LABEL, DEFAULT_SETTINGS, FIRST,
     get state() { return state; }, set state(v) { state = v; }, load, save, blank, items, score, tier, capacity, isRestDay, restReport,
-    focusMinutes, origin, clearSamples, allEvents, phoneKind, clashes, syncPayload, mergeSync, applySync, touch, alerts, parseQuick, greeting, uid, workTitle, internalDue, message, plan, seasons, patterns, easter
+    focusMinutes, clientMemory, monthMoney, fixDay, origin, clearSamples, allEvents, phoneKind, clashes, syncPayload, mergeSync, applySync, touch, alerts, parseQuick, greeting, uid, workTitle, internalDue, message, plan, seasons, patterns, easter
   };
 })();

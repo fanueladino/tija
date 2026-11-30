@@ -466,3 +466,13 @@ button.plain:focus-visible { outline: 2px solid var(--ember-ink); border-radius:
 .one .row .muted { font-size: .875rem; }
 .tide-mini { align-items: center; }
 .tide-mini small { font: 500 .6875rem var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+
+/* ============ Quiet features: fix my day, client memory, quick quote ============ */
+.fix { padding: 18px 20px; display: grid; gap: 6px; border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); }
+.fix .eyebrow { color: var(--gold-ink); }
+.fix-line { margin: 0; font-size: 1rem; }
+.fix .actions { margin-top: 8px; }
+.memory { margin: 0 0 12px; font-size: .875rem; color: var(--ink-2); }
+.memory span { display: block; font: 500 .6875rem var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.quick-quote { padding: 0 16px 12px 66px; margin-top: -6px; }
+.quick-quote .chip { border: 1px solid var(--line); min-height: 32px; }

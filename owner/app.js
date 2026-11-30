@@ -161,6 +161,7 @@
               ${!checkin.energy && !late ? `<span class="tide-mini" role="group" aria-label="How is your energy?"><small>Energy</small>${[1, 2, 3, 4, 5].map(n => `<button data-energy="${n}" aria-label="Energy ${n} of 5">${['🌑', '🌘', '🌗', '🌖', '🌕'][n - 1]}</button>`).join('')}</span>` : ''}
             </div>
           </section>
+          ${fixDayCard()}
           ${restGate()}
           ${carriedCard()}
           ${aiDayCard() || (one ? `
@@ -229,6 +230,7 @@
         <div class="section-h" style="margin-top:0"><h2 style="font-size:2.5rem">Rhythm</h2></div>
         <div class="grid grid-2">
           <div class="grid">
+            ${moneyCard()}
             <section class="card">
               <div class="pad" style="padding-bottom:0"><p class="eyebrow">Next 14 days</p></div>
               <div class="cap" role="img" aria-label="Fourteen day load chart">${cap.map((c, i) => `<div class="cap-col ${i === 0 ? 'today' : ''}" title="${c.date.toDateString()}: ${c.load.toFixed(1)}h of ${c.cap.toFixed(1)}h${c.rest ? ' · ' + esc(c.rest) : ''}"><div class="cap-bar ${c.rest ? 'rest' : c.ratio > 1 ? 'over' : c.ratio > .8 ? 'high' : ''}" style="height:${c.rest ? 100 : Math.max(6, Math.min(100, c.ratio / maxR * 100))}%">${c.rest ? '' : `<i style="height:100%"></i>`}</div><span>${'SMTWTFS'[c.date.getDay()]}</span><span>${c.date.getDate()}</span></div>`).join('')}</div>
@@ -412,6 +414,39 @@
       <figure class="wisdom"><blockquote>${esc(text)}</blockquote><figcaption>${esc(who)} · <a href="${url}" target="_blank" rel="noopener">${esc(book)} ↗</a></figcaption></figure>
     </section>`;
   }
+  // ---------- fix my day ----------
+  function fixDayCard() {
+    const f = C.fixDay(); if (!f) return '';
+    const day = C.parseDate(f.to).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+    return `<section class="card fix" aria-label="Fix my day"><p class="eyebrow">Today is ${f.over} h over</p>
+      <p class="fix-line">Move <b>${esc(f.item.title)}</b> to ${esc(day)}? That day has room.</p>
+      <div class="actions"><button class="btn btn-ember" data-act="fix-day" data-id="${esc(f.item.id)}" data-to="${f.to}">${f.needsNote ? 'Move and tell them' : 'Move it'}</button></div></section>`;
+  }
+  // ---------- client memory ----------
+  function memoryHtml(j) {
+    const m = C.clientMemory(j); if (!m) return '';
+    if (m.first) return '<p class="memory">First job with this client.</p>';
+    const bits = [`${m.jobs} job${m.jobs > 1 ? 's' : ''} before`, m.revisions != null && `${m.revisions.toFixed(1).replace(/\.0$/, '')} revisions on average`,
+      m.reply != null && `replies in about ${Math.max(1, Math.round(m.reply))} day${Math.round(m.reply) > 1 ? 's' : ''}`, `prefers ${m.via}`, m.hours && `${m.hours} h focused`,
+      m.billed && `${S().settings.currency} ${m.billed.toLocaleString()} quoted`].filter(Boolean);
+    return `<p class="memory"><span>Working with them</span>${bits.map(esc).join(' · ')}</p>`;
+  }
+  // ---------- month in money ----------
+  function moneyCard() {
+    const mm = C.monthMoney(); if (!mm.rows.length) return '';
+    const label = new Date(mm.month + '-01').toLocaleDateString(undefined, { month: 'long' }), cur = mm.currency;
+    const text = `${label} summary\n` + mm.rows.map(r => `${r.client}: ${r.jobs} job${r.jobs > 1 ? 's' : ''}, ${r.hours} h${r.value ? `, ${cur} ${r.value.toLocaleString()}` : ''}`).join('\n') + `\nTotal: ${mm.hours} h${mm.value ? `, ${cur} ${mm.value.toLocaleString()}` : ''}`;
+    return `<section class="card"><div class="pad" style="padding-bottom:0"><p class="eyebrow">${esc(label)} in money</p>
+      <p class="display" style="font-size:1.75rem;margin:6px 0 0">${mm.value ? `${esc(cur)} ${mm.value.toLocaleString()}` : `${mm.hours} h`}</p><p class="muted" style="margin:2px 0 0;font-size:.875rem">${mm.hours} h of client work · ${mm.rows.length} client${mm.rows.length > 1 ? 's' : ''}</p></div>
+      <div class="list">${mm.rows.slice(0, 6).map(r => `<div class="row-item" style="cursor:default;grid-template-columns:1fr auto"><span><span class="t">${esc(r.client)}</span><span class="m">${r.jobs} job${r.jobs > 1 ? 's' : ''} · ${r.hours} h</span></span><span class="due">${r.value ? esc(cur) + ' ' + r.value.toLocaleString() : ''}</span></div>`).join('')}</div>
+      <div class="pad" style="padding-top:8px"><button class="btn" style="width:100%" data-copy="${esc(text)}">Copy for invoices</button></div></section>`;
+  }
+  // ---------- quote in one tap ----------
+  function quoteBase(j) {
+    const st = S().settings, rate = st.rates[j.category] ?? st.rates.other, pace = (C.learnedPace()[j.category] || {}).ratio || 1;
+    return Math.round(rate * pace / 500) * 500;   // your rate, adjusted by how long this kind of job really takes you
+  }
+  function quoteHint(j) { const b = quoteBase(j); return b ? `~${S().settings.currency} ${b.toLocaleString()}` : ''; }
   function capInsight(cap) {
     const over = cap.filter(c => !c.rest && c.ratio > 1);
     if (!over.length) return `<p style="margin:0;font-size:.9375rem">Room to breathe.</p>`;
@@ -448,7 +483,7 @@
   }
   const first = j => (j.contact?.name || '').split(' ')[0] || 'there';
   function needsYouCard(its) {
-    const briefs = its.filter(i => i.status === 'new' && i.source === 'client').map(rowItem);
+    const briefs = its.filter(i => i.status === 'new' && i.source === 'client').map(i => rowItem(i).replace('</button>', '') + `</button><div class="quick-quote"><button class="chip" data-act="quote" data-id="${esc(i.id)}">Quote ${esc(quoteHint(i.ref))}</button></div>`);
     const loops = followUps().map(x => `<div class="row-item" style="cursor:default"><span class="prio">${x.kind === 'nudge' ? '⏳' : '💌'}</span><span><span class="t">${esc(x.j.title)}</span><span class="m">${x.kind === 'nudge' ? 'Check in' : 'Say thanks'}</span></span><span style="display:flex;gap:6px">${x.j.contact.whatsapp ? `<a class="chip" data-followed="${esc(x.key)}" href="${smsHref(x.j.contact.whatsapp, x.msg)}">SMS</a><a class="chip" target="_blank" rel="noopener" data-followed="${esc(x.key)}" href="https://wa.me/${digits(x.j.contact.whatsapp)}?text=${encodeURIComponent(x.msg)}">WA</a>` : ''}<button class="chip" style="border:0" data-followed="${esc(x.key)}" aria-label="Dismiss">✕</button></span></div>`);
     const rows = [...briefs, ...loops].slice(0, 3); if (!rows.length) return '';
     return `<section class="card"><div class="pad" style="padding-bottom:4px"><p class="eyebrow">Needs you</p></div><div class="list">${rows.join('')}</div></section>`;
@@ -466,7 +501,8 @@
       <p class="display" style="font-size:1.75rem;margin:8px 0">${shipped.length + pub.length} piece${shipped.length + pub.length === 1 ? '' : 's'} finished, ${Math.round(mins / 60)}h of deep work.</p>
       ${shipped.concat(pub).length ? `<p class="muted" style="font-size:0.875rem;margin:0">${[...shipped.map(j => j.title), ...pub.map(C.workTitle)].map(esc).join(' · ')}</p>` : ''}
       ${next.length ? `<p style="font-size:0.875rem;margin:12px 0 0"><b>Waiting after rest:</b> ${next.map(i => esc(i.title)).join(', ')}. They’ll keep.</p>` : ''}
-      <p style="font-size:0.875rem;margin:12px 0 0;font-style:italic">Thank God for what was done. Hand Him what wasn’t. Then close the laptop.</p></section>`;
+      <p style="font-size:0.875rem;margin:12px 0 0;font-style:italic">Thank God for what was done. Hand Him what wasn’t. Then close the laptop.</p>
+      <div class="actions" style="margin-top:12px"><button class="btn" data-act="share-week" data-text="${esc(`This week: ${shipped.length + pub.length} piece${shipped.length + pub.length === 1 ? '' : 's'} finished, ${Math.round(mins / 60)}h of deep work. Thank God for every one. Ebenezer: thus far the Lord has helped us.`)}">Share this week</button></div></section>`;
   }
   function todayPlanCard() {
     const p = C.plan(1).days[0];
@@ -611,6 +647,7 @@
     const n = N(); let acc = []; try { acc = JSON.parse(n.gmailAccounts()); } catch {}
     const cal = n.calendarAccess(), count = (S().phoneEvents || []).length;
     return `<div class="set-row"><div class="l"><b>Phone calendars</b><small>${cal ? `Every Google and Outlook calendar on this phone · ${count} events` : 'Bring every calendar on this phone into one view'}</small></div>${cal ? '<span class="chip">On</span>' : '<button class="btn btn-ember" data-act="cal-allow">Allow</button>'}</div>
+      <div class="set-row"><div class="l"><b>Focus shield</b><small>${n.shieldReady && n.shieldReady() ? 'Do Not Disturb turns on during Focus' : 'Silence everything during Focus, then see what you missed'}</small></div>${n.shieldReady && n.shieldReady() ? '<span class="chip">On</span>' : '<button class="btn" data-act="shield-allow">Allow</button>'}</div>
       <div class="set-row"><div class="l"><b>Gmail</b><small>${acc.length ? acc.map(esc).join(', ') : 'Finds tickets, flights and bookings. Read only.'}</small></div><button class="btn" data-act="gmail-add">${acc.length ? 'Add another' : 'Add'}</button></div>`;
   }
   // Native calls back here after a permission dialog, a Gmail sign-in or a background scan.
@@ -687,6 +724,7 @@
       <h2>${esc(j.title)}</h2>
       <p class="muted" style="margin:2px 0 6px"><span class="due ${dueCls(it)}" style="text-align:left">${meta}</span></p>
       <p class="origin">${esc(C.origin(it))}</p>
+      ${client ? memoryHtml(j) : ''}
       <div class="stepper" role="group" aria-label="Status">${C.JOB_STATUS.filter(s => client || ['new', 'in_progress', 'delivered'].includes(s)).map(s => `<button data-jstatus="${s}" data-id="${esc(id)}" aria-pressed="${j.status === s}">${C.JOB_LABEL[s]}</button>`).join('')}</div>
       ${j.status === 'new' && client
         ? `<div class="actions"><button class="btn btn-ember" data-act="accept" data-id="${esc(id)}">Accept</button><button class="btn" data-act="decline" data-id="${esc(id)}">Decline</button></div>`
@@ -712,7 +750,7 @@
     return `${C.CAT_LABEL[j.category] || ''} design ${a || j.title}`.replace(/\s+/g, ' ').slice(0, 90);
   }
   function openQuote(id) {
-    const j = findItem(id).ref, st = S().settings, base = st.rates[j.category] ?? st.rates.other;
+    const j = findItem(id).ref, st = S().settings, base = quoteBase(j);
     const mult = { rush: 1 + (+(S().settings.rushPct ?? 50)) / 100, soon: 1.2, standard: 1, flexible: .95 }[j.urgency] || 1;
     openSheet(`<p class="eyebrow">Quote</p><h2>${esc(j.title)}</h2>
       <div class="field"><label for="qbase">Base (${st.currency})</label><input id="qbase" class="input" type="number" min="0" step="500" value="${base}"></div>
@@ -871,9 +909,9 @@
       <div class="actions"><button class="btn btn-ember" data-act="connect-save">Save and sync</button>${!API.isDemo() ? '<button class="btn" data-act="connect-clear">Turn off sync</button>' : ''}</div>`, 'connect');
   }
 
-  function openReschedule(id) {
+  function openReschedule(id, to) {
     const j = findItem(id).ref, first = (j.contact?.name || '').split(' ')[0] || 'there';
-    const newDate = new Date(C.parseDate(j.due).getTime() + 3 * C.DAY);
+    const newDate = to ? C.parseDate(to) : new Date(C.parseDate(j.due).getTime() + 3 * C.DAY);
     const msg = C.message('reschedule', j, { newdate: C.iso(newDate) });
     openSheet(`<p class="eyebrow">Protect your capacity</p><h2>A kind reschedule</h2><div class="field"><label for="rmsg">Message</label><textarea id="rmsg" class="input" style="min-height:160px">${esc(msg)}</textarea></div>
       <div class="actions">${j.contact?.whatsapp ? `<a class="btn btn-ember" href="${smsHref(j.contact.whatsapp, msg)}">SMS</a><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${digits(j.contact.whatsapp)}?text=${encodeURIComponent(msg)}">WhatsApp</a>` : ''}${j.contact?.email ? `<a class="btn" target="_blank" rel="noopener" href="${mailHref(j.contact.email, j.title, msg)}">${isWork(j.contact.email) ? 'Outlook' : 'Email'}</a>` : ''}<button class="btn" data-copy-from="rmsg">Copy</button></div>`, 'resched');
@@ -971,7 +1009,18 @@
     btn.textContent = timer.phase === 'idle' ? 'Begin' : timer.phase === 'breath' ? 'Start now' : timer.phase === 'rest' ? 'Skip break' : timer.mode === 'flow' ? 'Take a break' : 'Running…';
     document.title = timer.phase === 'idle' ? 'Tija' : timer.phase === 'breath' ? 'Breathe · Tija' : `${clock.textContent} · ${phase.textContent}`;
   }
+  // Focus shield (phone): Do Not Disturb while you work, then a short "while you were focused" note.
+  function shield(on) {
+    const n = N(); if (!n || !n.focusStart) return;
+    try {
+      if (on) { n.focusStart(Math.max(30, (MODES[timer.mode].work || 120) + 10)); return; }
+      const m = JSON.parse(n.focusEnd() || '{}'); if (!m.total) return;
+      const apps = Object.entries(m.apps || {}).map(([a, k]) => `${k} from ${a}`).join(', ');
+      toast(`While you focused: ${apps}${m.requests ? ` · ${m.requests} request${m.requests > 1 ? 's' : ''} caught` : ''}`);
+    } catch {}
+  }
   function startPhase(p, mins) {
+    if (p === 'work') shield(true); else if (timer.phase === 'work') shield(false);
     timer.phase = p; timer.total = mins * 60; timer.startedAt = Date.now(); timer.endsAt = Date.now() + mins * 6e4;
     clearInterval(timer.int); timer.int = setInterval(timerTick, 500); paintTimer();
   }
@@ -1000,6 +1049,7 @@
     if (timer.mode === 'flow' && timer.phase === 'work') { const worked = (Date.now() - timer.startedAt) / 6e4; logFocus(Math.round(worked)); startPhase('rest', Math.max(2, Math.round(worked / 5))); }
   }
   function stopTimer(keepSound) {
+    if (timer.phase === 'work') shield(false);
     if (timer.phase === 'work') { const worked = Math.round((Date.now() - timer.startedAt) / 6e4); if (worked >= 5) logFocus(worked); }
     clearInterval(timer.int); timer.phase = 'idle'; paintTimer(); document.title = 'Tija';
     try { wakeLock?.release(); } catch {} wakeLock = null;
@@ -1174,8 +1224,12 @@
       case 'cal-allow': N()?.allowCalendars(); break;
       case 'clear-samples': C.clearSamples(); S().settings.samplesCleared = true; C.save(); render(); toast('Sample data cleared'); break;
       case 'ask': openAsk(); break;
+      case 'fix-day': { const it = findItem(d.id); if (!it) break; const from = it.ref.due; it.ref.due = d.to; it.ref.delayNoticeFor = ''; pushJob(it.ref); render();
+        if (it.source === 'client' && it.ref.contact) openReschedule(d.id, d.to); else toast('Moved to ' + C.parseDate(d.to).toLocaleDateString(undefined, { weekday: 'long' })); break; }
+      case 'share-week': if (navigator.share) navigator.share({ text: t.dataset.text }).catch(() => {}); else { await navigator.clipboard.writeText(t.dataset.text).catch(() => {}); toast('Copied'); } break;
       case 'ask-go': askTija(); break;
       case 'gmail-add': N()?.addGmail(); break;
+      case 'shield-allow': N()?.allowShield(); break;
       case 'connect-save': API.setApiUrl($('#curl').value.trim()); API.setToken($('#ctok').value.trim()); if (!API.isDemo()) { C.clearSamples(); S().settings.samplesCleared = true; C.save(); } closeSheet(); render(); sync(); break;   // real data replaces the samples
       case 'connect-clear': API.setApiUrl(''); API.setToken(''); closeSheet(); render(); break;
       case 'focus-on': timer.taskId = d.id; if (sheetOpen === 'overwhelm' && timer.phase === 'idle') timer.mode = 'sprint'; view = 'focus'; closeSheet(); render(); break;
