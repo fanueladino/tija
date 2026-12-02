@@ -3,5 +3,5 @@
 // PUBLIC_URL = where clients open brief links, e.g. https://<you>.github.io/tija/ (needed by the phone app).
 window.SELAH_CONFIG = {
   API_URL: '',
-  PUBLIC_URL: ''
+  PUBLIC_URL: 'https://thronoi.github.io/tija/'
 };
